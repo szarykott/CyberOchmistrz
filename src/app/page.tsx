@@ -22,13 +22,13 @@ export default function Home() {
         <div className="flex flex-col sm:flex-row gap-3 md:gap-4 items-center justify-center w-full sm:w-4/5 md:w-3/4 lg:w-2/3 xl:w-1/2">
           <Link
             className="btn-hero-primary"
-            href="/przepisy"
+            href="/recipes"
           >
             Książka kucharska
           </Link>
           <Link
             className="btn-hero-secondary"
-            href="/rejsy"
+            href="/cruises"
           >
             Rejsy
           </Link>

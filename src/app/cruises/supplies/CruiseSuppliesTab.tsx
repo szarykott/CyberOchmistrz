@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { groupSuppliesByCategory, type AdditionalSupplyCategoryGroup, type CategoryGroup } from '../model/cruise/supplies';
-import { supplyCatalog } from '../data/supplyRepository';
-import { declineUnit } from '../utils/polishDeclension';
-import IngredientAmountEditor from './IngredientAmountEditor';
-import { useCruise } from '@/app/rejsy/CruiseProvider';
+import { groupSuppliesByCategory, type AdditionalSupplyCategoryGroup, type CategoryGroup } from '../../../model/cruise/supplies';
+import { supplyCatalog } from '../../../data/supplyRepository';
+import { declineUnit } from '../../../utils/polishDeclension';
+import IngredientAmountEditor from '@/components/IngredientAmountEditor';
+import { useCruise } from '@/app/cruises/CruiseProvider';
 
 export default function CruiseSuppliesTab() {
   const [showIngredients, setShowIngredients] = useState<boolean>(false);

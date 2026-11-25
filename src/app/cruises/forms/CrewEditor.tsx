@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { DIET_REGISTRY, type Crew, type CrewMember, type Diet } from '../model/cruise/crew';
-import { supplyCatalog } from '../data/supplyRepository';
+import { DIET_REGISTRY, type Crew, type CrewMember, type Diet } from '../../../model/cruise/crew';
+import { supplyCatalog } from '../../../data/supplyRepository';
 
 interface CrewEditorProps {
   crew: Crew;

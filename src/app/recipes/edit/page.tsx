@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import EditRecipeForm from '@/components/EditRecipeForm';
+import EditRecipeForm from './EditRecipeForm';
 import { recipieRepository } from '@/data/recipieRepository';
 import { Recipie } from '@/model/recipe';
 
@@ -26,7 +26,7 @@ function RecipeEditor(){
         <div className="mb-6 flex items-center justify-between">
           <h1 className="text-3xl font-bold">Edytuj Przepis</h1>
           <Link
-            href="/przepisy"
+            href="/recipes"
             className="btn-secondary"
           >
             Powrót do przepisów
@@ -41,7 +41,7 @@ function RecipeEditor(){
           <div className="container-white-md p-6">
             <p className="error-text">Nie znaleziono przepisu o ID: {recipeId}</p>
             <Link
-              href="/przepisy"
+              href="/recipes"
               className="mt-4 inline-block btn-primary"
             >
               Powrót do przepisów

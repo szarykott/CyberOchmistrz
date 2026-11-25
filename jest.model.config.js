@@ -3,5 +3,5 @@ const base = require('./jest.config');
 
 module.exports = {
   ...base,
-  testPathIgnorePatterns: ['/node_modules/', '/test/cruiseUi.test.tsx'],
+  testPathIgnorePatterns: ['/node_modules/', '/test/cruiseUi.test.tsx', '/test/legacyRedirect.test.tsx'],
 };

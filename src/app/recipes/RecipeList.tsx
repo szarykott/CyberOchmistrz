@@ -4,7 +4,7 @@ import { supplyCatalog } from '@/data/supplyRepository';
 import { recipieRepository } from '@/data/recipieRepository';
 import { useState } from 'react';
 import { useDraggable } from '@dnd-kit/core';
-import StarRating from './StarRating';
+import StarRating from '@/components/StarRating';
 import { MealType, Recipie } from '@/model/recipe';
 
 interface RecipeListProps {

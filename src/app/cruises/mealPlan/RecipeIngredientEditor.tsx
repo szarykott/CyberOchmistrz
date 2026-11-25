@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { supplyCatalog } from '../data/supplyRepository';
-import IngredientListEditor from './IngredientListEditor';
+import { supplyCatalog } from '../../../data/supplyRepository';
+import IngredientListEditor from '@/components/IngredientListEditor';
 import { Recipie } from '@/model/recipe';
 
 interface RecipeIngredientEditorProps {

@@ -29,11 +29,11 @@ npm test             # Jest test suite
 
 **CyberOchmistrz** ("Cyber Steward") is a tool for a ship's second officer (ochmistrz) to prepare provisions for sailing cruises. Core features:
 
-1. **Cookbook** (`/przepisy`) — Browse and edit existing recipes with ingredients, difficulty ratings, meal types
-2. **Cruises** (`/rejsy`) — Create cruises (name, days, crew as tagged member list), assign recipes to each day via drag-and-drop with per-recipe portion count and meal slot, add extra supplies
+1. **Cookbook** (`/recipes`) — Browse and edit existing recipes with ingredients, difficulty ratings, meal types
+2. **Cruises** (`/cruises`) — Create cruises (name, days, crew as tagged member list), assign recipes to each day via drag-and-drop with per-recipe portion count and meal slot, add extra supplies
 3. **Shopping list generation** — Aggregate all ingredients from assigned recipes (scaled by each recipe's `crewCount`) + additional supplies into a categorized shopping list with CSV export
 4. **Diet coverage check** — Per (day, mealSlot) max-flow analysis reports whether each meal feeds every crew member given their diet (omnivore / vegetarian / vegan) and per-member ingredient exclusions
-5. **Supplies catalog** (`/skladniki`) — Browse ingredients/supplies used in recipes
+5. **Supplies catalog** (`/supplies`) — Browse ingredients/supplies used in recipes
 
 Add catalog entries directly to `src/data/recipies.json` and `src/data/supplies.json`. Cruises persisted in `localStorage`. Deployed as static site to GitHub Pages with PWA support.
 
@@ -65,11 +65,21 @@ CyberOchmistrz/
 │   ├── app/                   # Next.js App Router (routes, layouts, pages)
 │   │   ├── layout.tsx         # Root layout: nav bar with links to 3 sections
 │   │   ├── page.tsx           # Landing page with hero + links
-│   │   ├── przepisy/          # /przepisy — recipe list and editor
-│   │   ├── rejsy/             # /rejsy — cruise list/detail, add, edit
-│   │   └── skladniki/         # /skladniki — supplies catalog
-│   ├── components/            # All React components (see below)
-│   │   └── AGENTS.md          # Component conventions for AI agents
+│   │   ├── [...legacyPath]/  # Static redirects for bookmarks using the original Polish URLs
+│   │   ├── cruises/           # Cruise list, detail, provider, and layout
+│   │   │   ├── add/, edit/    # Cruise creation and editing pages and forms
+│   │   │   ├── forms/         # Crew editor shared by the cruise forms
+│   │   │   ├── details/       # Cruise information tab
+│   │   │   ├── mealPlan/      # Meal planning and assigned recipe editing
+│   │   │   └── supplies/      # Additional supplies and shopping list
+│   │   ├── recipes/           # Recipe list and details
+│   │   │   └── edit/          # Catalog recipe editor
+│   │   └── supplies/          # Supply catalog page and view
+│   ├── components/            # Shared UI controls
+│   │   ├── AGENTS.md          # Component conventions for AI agents
+│   │   ├── IngredientAmountEditor.tsx
+│   │   ├── IngredientListEditor.tsx
+│   │   └── StarRating.tsx
 │   ├── data/                  # Repositories and static JSON catalogs
 │   │   ├── cruiseRepository.ts # Cruise storage, JSON validation and file import/export
 │   │   ├── recipieRepository.ts # Read-only recipe catalog
@@ -105,6 +115,7 @@ CyberOchmistrz/
 │   ├── modelProperties.test.ts # Deterministic properties shared with mutation testing
 │   ├── cruiseIntentions.test.ts  # Immutable cruise operations
 │   ├── cruiseRestoration.test.ts # Serialized cruise restoration
+│   ├── legacyRedirect.test.tsx # Bookmark query and fragment preservation
 │   └── cruiseUi.test.tsx      # Cruise UI interactions
 ├── GLOSSARY.md                # Canonical domain definitions and Polish equivalents
 ├── package.json

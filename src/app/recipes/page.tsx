@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import RecipeList from '@/components/RecipeList';
-import RecipeDetail from '@/components/RecipeDetail';
+import RecipeList from './RecipeList';
+import RecipeDetail from './RecipeDetail';
 import { recipieRepository } from '@/data/recipieRepository';
 import { Recipie } from '@/model/recipe';
 

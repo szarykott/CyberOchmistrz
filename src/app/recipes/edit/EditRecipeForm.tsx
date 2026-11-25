@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { supplyCatalog } from '@/data/supplyRepository';
 import { recipieRepository } from '@/data/recipieRepository';
-import IngredientListEditor from './IngredientListEditor';
+import IngredientListEditor from '@/components/IngredientListEditor';
 import { Recipie, MealType, RecipieData } from '@/model/recipe';
 
 interface EditRecipeFormProps {

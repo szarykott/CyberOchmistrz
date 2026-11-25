@@ -1,4 +1,4 @@
-import AddCruiseForm from '../../../components/AddCruiseForm';
+import AddCruiseForm from './AddCruiseForm';
 
 export default function AddCruisePage() {
   return (

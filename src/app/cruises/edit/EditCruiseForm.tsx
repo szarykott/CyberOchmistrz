@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import type { Crew } from '../model/cruise/crew';
+import type { Crew } from '../../../model/cruise/crew';
 import { useRouter } from 'next/navigation';
-import CrewEditor from './CrewEditor';
-import { useCruise } from '@/app/rejsy/CruiseProvider';
+import CrewEditor from '../forms/CrewEditor';
+import { useCruise } from '@/app/cruises/CruiseProvider';
 
 export default function EditCruiseForm() {
   const router = useRouter();
@@ -103,7 +103,7 @@ export default function EditCruiseForm() {
       setIsSaving(false);
     }
 
-    router.push(`/rejsy?id=${cruise.id}`);
+    router.push(`/cruises?id=${cruise.id}`);
   };
 
   return (
@@ -180,7 +180,7 @@ export default function EditCruiseForm() {
           </button>
           <button
             type="button"
-            onClick={() => router.push(`/rejsy?id=${cruise.id}`)}
+            onClick={() => router.push(`/cruises?id=${cruise.id}`)}
             className="btn-secondary"
           >
             Anuluj

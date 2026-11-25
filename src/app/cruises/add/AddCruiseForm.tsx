@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { cruiseRepository } from '../data/cruiseRepository';
+import { cruiseRepository } from '../../../data/cruiseRepository';
 import { useRouter } from 'next/navigation';
-import { Crew } from '../model/cruise/crew';
-import { Cruise } from '../model/cruise'
-import CrewEditor from './CrewEditor';
+import { Crew } from '../../../model/cruise/crew';
+import { Cruise } from '../../../model/cruise'
+import CrewEditor from '../forms/CrewEditor';
 
 export default function AddCruiseForm() {
   const router = useRouter();
@@ -96,7 +96,7 @@ export default function AddCruiseForm() {
     setSaveError('');
     try {
       await cruiseRepository.save(newCruise);
-      router.push('/rejsy');
+      router.push('/cruises');
     } catch {
       setSaveError('Nie udało się zapisać rejsu');
     } finally {
@@ -179,7 +179,7 @@ export default function AddCruiseForm() {
           </button>
           <button
             type="button"
-            onClick={() => router.push('/rejsy')}
+            onClick={() => router.push('/cruises')}
             className="btn-secondary"
           >
             Anuluj

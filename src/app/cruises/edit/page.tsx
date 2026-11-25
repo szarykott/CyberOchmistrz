@@ -1,6 +1,6 @@
 "use client";
 
-import EditCruiseForm from "../../../components/EditCruiseForm";
+import EditCruiseForm from "./EditCruiseForm";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { CruiseProvider } from "../CruiseProvider";

@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import { supplyCatalog } from '@/data/supplyRepository';
 import { isIngredient, Supply } from '@/model/supply';
 
-export default function SuppliesPage() {
+export default function SupplyCatalogView() {
   const [searchText, setSearchText] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [dietFilter, setDietFilter] = useState<'all' | 'vegetarian' | 'vegan'>('all');

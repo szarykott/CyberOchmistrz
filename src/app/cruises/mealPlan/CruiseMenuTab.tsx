@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { recipieRepository } from '../data/recipieRepository';
-import { generateMarkdown } from '../utils/markdownExport';
-import RecipeList from './RecipeList';
+import { recipieRepository } from '../../../data/recipieRepository';
+import { generateMarkdown } from '../../../utils/markdownExport';
+import RecipeList from '@/app/recipes/RecipeList';
 import RecipeIngredientEditor from './RecipeIngredientEditor';
 import DroppableRecipieContainer from './DroppableRecipieContainer';
 import {
@@ -24,7 +24,7 @@ import {
 import DroppableDayItem from './DroppableDayItem';
 import { MealType } from '@/model/recipe';
 import { RecipeAssignment } from '@/model/cruise';
-import { useCruise } from '@/app/rejsy/CruiseProvider';
+import { useCruise } from '@/app/cruises/CruiseProvider';
 
 export default function CruiseMenuTab() {
   const [selectedDay, setSelectedDay] = useState<number | null>(null);

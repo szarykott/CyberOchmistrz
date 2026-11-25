@@ -1,8 +1,8 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import CruiseList from "../../components/CruiseList";
-import CruiseDetail from "../../components/CruiseDetail";
+import CruiseList from "./CruiseList";
+import CruiseDetail from "./CruiseDetail";
 import { Suspense } from "react";
 import { CruiseProvider } from "./CruiseProvider";
 

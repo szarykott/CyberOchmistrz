@@ -3,15 +3,15 @@ import { recipieRepository } from '../src/data/recipieRepository';
 import { supplyCatalog } from '../src/data/supplyRepository';
 import React, { useRef, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { CruiseProvider, useCruise } from '../src/app/rejsy/CruiseProvider';
-import CruiseMenuTab from '../src/components/CruiseMenuTab';
-import CruiseSuppliesTab from '../src/components/CruiseSuppliesTab';
+import { CruiseProvider, useCruise } from '../src/app/cruises/CruiseProvider';
+import CruiseMenuTab from '../src/app/cruises/mealPlan/CruiseMenuTab';
+import CruiseSuppliesTab from '../src/app/cruises/supplies/CruiseSuppliesTab';
 import { Cruise } from '../src/model/cruise';
 import { MealType } from '../src/model/recipe';
 import { cruiseRepository } from '../src/data/cruiseRepository';
-import EditCruisePage from '../src/app/rejsy/edytuj/page';
-import AddCruiseForm from '../src/components/AddCruiseForm';
-import CruisesPage from '../src/app/rejsy/page';
+import EditCruisePage from '../src/app/cruises/edit/page';
+import AddCruiseForm from '../src/app/cruises/add/AddCruiseForm';
+import CruisesPage from '../src/app/cruises/page';
 
 const { getAll: getRecipies } = recipieRepository;
 

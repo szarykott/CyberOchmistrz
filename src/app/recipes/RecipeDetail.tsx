@@ -2,8 +2,8 @@
 
 import { supplyCatalog } from '@/data/supplyRepository';
 import Link from 'next/link';
-import StarRating from './StarRating';
-import { declineUnit } from '../utils/polishDeclension';
+import StarRating from '@/components/StarRating';
+import { declineUnit } from '@/utils/polishDeclension';
 import { Recipie } from '@/model/recipe';
 
 interface RecipeDetailProps {
@@ -109,7 +109,7 @@ export default function RecipeDetail({ dish: recipie }: RecipeDetailProps) {
         <div className="flex justify-between items-center mb-4">
           <p className="text-sm md:text-base text-muted-dark">{recipie.description}</p>
           <Link
-            href={`/przepisy/edytuj?id=${recipie.id}`}
+            href={`/recipes/edit?id=${recipie.id}`}
             className="btn-primary flex-shrink-0 ml-2 px-3 py-1.5 text-sm"
           >
             Edytuj

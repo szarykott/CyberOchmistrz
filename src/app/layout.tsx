@@ -44,13 +44,13 @@ export default function RootLayout({
                 </Link>
               </div>
               <div className="flex gap-6">
-                <Link href="/przepisy" className="text-link">
+                <Link href="/recipes" className="text-link">
                   Przepisy
                 </Link>
-                <Link href="/rejsy" className="text-link">
+                <Link href="/cruises" className="text-link">
                   Rejsy
                 </Link>
-                <Link href="/skladniki" className="text-link">
+                <Link href="/supplies" className="text-link">
                   Składniki
                 </Link>
               </div>

@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { cruiseRepository } from '../data/cruiseRepository';
+import { cruiseRepository } from '../../../data/cruiseRepository';
 import { useRouter } from 'next/navigation';
-import { DIET_REGISTRY, CrewMember } from '../model/cruise/crew';
-import { supplyCatalog } from '../data/supplyRepository';
-import { useCruise } from '@/app/rejsy/CruiseProvider';
+import { DIET_REGISTRY, CrewMember } from '../../../model/cruise/crew';
+import { supplyCatalog } from '../../../data/supplyRepository';
+import { useCruise } from '@/app/cruises/CruiseProvider';
 
 export default function CruiseInfoTab() {
   const router = useRouter();
@@ -20,7 +20,7 @@ export default function CruiseInfoTab() {
     setDeleteError('');
     try {
       await cruiseRepository.delete(cruise.id);
-      router.push('/rejsy');
+      router.push('/cruises');
     } catch {
       setDeleteError('Nie udało się usunąć rejsu');
     } finally {
@@ -108,7 +108,7 @@ export default function CruiseInfoTab() {
       {deleteError && <p role="alert" className="error-text">{deleteError}</p>}
       <div className="mt-4 md:mt-6 flex justify-end gap-3">
         <button
-          onClick={() => router.push(`/rejsy/edytuj?id=${cruise.id}`)}
+          onClick={() => router.push(`/cruises/edit?id=${cruise.id}`)}
           className="btn-small btn-secondary"
         >
           Edytuj rejs

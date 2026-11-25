@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import CruiseSuppliesTab from './CruiseSuppliesTab';
-import ShoppingListTab from './ShoppingListTab';
-import CruiseMenuTab from './CruiseMenuTab';
-import CruiseInfoTab from './CruiseInfoTab';
-import { useCruise } from '@/app/rejsy/CruiseProvider';
+import CruiseSuppliesTab from './supplies/CruiseSuppliesTab';
+import ShoppingListTab from './supplies/ShoppingListTab';
+import CruiseMenuTab from './mealPlan/CruiseMenuTab';
+import CruiseInfoTab from './details/CruiseInfoTab';
+import { useCruise } from './CruiseProvider';
 
 export default function CruiseDetail() {
   const router = useRouter();
@@ -18,7 +18,7 @@ export default function CruiseDetail() {
       <div className="empty-state">
         <p className="text-xl text-muted-dark">Nie znaleziono rejsu</p>
         <button
-          onClick={() => router.push('/rejsy')}
+          onClick={() => router.push('/cruises')}
           className="empty-state-link"
         >
           Wróć do listy rejsów
@@ -33,7 +33,7 @@ export default function CruiseDetail() {
         <h1 className="heading-primary truncate">{cruise.name}</h1>
         <div className="flex gap-3">
           <button
-            onClick={() => router.push('/rejsy')}
+            onClick={() => router.push('/cruises')}
             className="text-muted hover:text-gray-900"
           >
             Wróć

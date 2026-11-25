@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { cruiseRepository } from '../data/cruiseRepository';
+import { cruiseRepository } from '../../data/cruiseRepository';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Cruise } from '@/model/cruise';
@@ -58,7 +58,7 @@ export default function CruiseList() {
   };
 
   const handleCruiseClick = (id: string) => {
-    router.push(`/rejsy?id=${id}`);
+    router.push(`/cruises?id=${id}`);
   };
 
   return (
@@ -74,7 +74,7 @@ export default function CruiseList() {
             onChange={handleImportFile}
           />
           <Link
-            href="/rejsy/dodaj"
+            href="/cruises/add"
             className="btn-primary rounded-full px-3 py-1.5 md:px-4 md:py-2 text-sm md:text-base"
           >
             Dodaj rejs
@@ -97,7 +97,7 @@ export default function CruiseList() {
         <div className="text-center empty-state">
           <p className="text-muted">Brak zapisanych rejsów</p>
           <Link
-            href="/rejsy/dodaj"
+            href="/cruises/add"
             className="text-link mt-2 inline-block hover:underline"
           >
             Dodaj pierwszy rejs

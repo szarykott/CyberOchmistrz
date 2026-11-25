@@ -1,12 +1,12 @@
 'use client';
 
-import { supplyCatalog } from '../data/supplyRepository';
+import { supplyCatalog } from '../../../data/supplyRepository';
 
 import { useState, useEffect } from 'react';
-import { generateShoppingListCSV } from '../model/cruise/shoppingList';
-import { declineUnit } from '../utils/polishDeclension';
+import { generateShoppingListCSV } from '../../../model/cruise/shoppingList';
+import { declineUnit } from '../../../utils/polishDeclension';
 import { AggregatedShoppingList, AggregatedItem, RecipeAmountSource, AdditionalSupplyAmountSource } from '@/model/cruise/shoppingList';
-import { useCruise } from '@/app/rejsy/CruiseProvider';
+import { useCruise } from '@/app/cruises/CruiseProvider';
 
 export default function ShoppingListTab() {
   const [aggregatedList, setAggregatedList] = useState<AggregatedShoppingList>({});
