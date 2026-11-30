@@ -15,7 +15,7 @@ Follow the intended usage and platform requirements in [README.md](README.md#int
 - Preserve static export; using the application must not require running an application server or backend.
 - Support PC, iOS, and Android. Prioritize phone layouts and touch interaction for everyday workflows.
 - Cruise planning must also work well on desktop, where it is often performed, while remaining usable on phones.
-- For layout checks, analyze only the HTML. Do not inspect screenshots from a headless browser.
+- For UI and layout checks, analyze only HTML and React source code. Do not capture screenshots or analyze images unless the user explicitly requests a visual review.
 - The human operator visually reviews UI changes on phones and cruise-planning changes on desktop as well.
 
 ## Comments
