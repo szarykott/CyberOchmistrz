@@ -44,16 +44,15 @@ export const getStoredCruises = (): Cruise[] => {
   return lastCall ? JSON.parse(lastCall[1]) : [];
 };
 
-import { Cruise, Recipie, MealType, IngredientAmount } from '../src/types';
-import { Diet, CrewMember } from '../src/model/crew';
-import { createNewCruise } from '../src/model/cruiseData';
-import { createRecipie } from '../src/model/recipieData';
+import { Cruise } from '../src/model/cruise';
+import { Recipie, IngredientAmount, RecipieData, MealType } from '../src/model/recipe';
+import { Diet, CrewMember } from '../src/model/cruise/crew';
 
 export const makeCrewMembers = (count: number, diet: Diet = 'omnivore'): CrewMember[] =>
   Array.from({ length: count }, (_, i) => ({ id: `crew-${i}`, diet, name: `Zaloga ${i + 1}` }));
 
-export const createTestRecipe = (id: string, name: string, ingredients?: IngredientAmount[]): Recipie =>
-  createRecipie({
+export const createTestRecipe = (id: string, name: string, ingredients?: IngredientAmount[]): RecipieData =>
+  ({
     id,
     name,
     ingredients: ingredients ?? [{ id: 'test-ingredient', amount: 100 }],
@@ -68,20 +67,19 @@ export const createCruiseWithRecipes = (
   id: string,
   name: string,
   length: number,
-  recipesByDay: { [dayNumber: number]: { recipeId: string; recipeData?: Recipie; crewCount?: number; mealSlot?: MealType }[] },
+  recipesByDay: { [dayNumber: number]: { recipeId: string; recipeData?: RecipieData; crewCount?: number; mealSlot?: MealType }[] },
   crewMembers: CrewMember[] = makeCrewMembers(2)
 ): Cruise => {
-  const cruise = createNewCruise(name, length, crewMembers);
-  cruise.id = id;
+  let cruise = Cruise.createNew(name, length, crewMembers);
 
   Object.entries(recipesByDay).forEach(([dayNum, recipes]) => {
-    const dayIndex = cruise.days.findIndex(d => d.dayNumber === parseInt(dayNum));
-    if (dayIndex >= 0) {
-      cruise.days[dayIndex].recipes = recipes.map(r => ({
-        originalRecipeId: r.recipeId,
-        recipeData: r.recipeData ?? createTestRecipe(r.recipeId, r.recipeId),
-        crewCount: r.crewCount ?? crewMembers.length,
-        mealSlot: r.mealSlot ?? MealType.DINNER,
+
+    for (const r of recipes) {
+      cruise = cruise.updateMealPlan(plan => plan.addRecipe({
+        day: parseInt(dayNum),
+        recipe: Recipie.fromData(r.recipeData ?? createTestRecipe(r.recipeId, r.recipeId)),
+        portions: r.crewCount ?? crewMembers.length,
+        slot: r.mealSlot ?? MealType.DINNER,
       }));
     }
   });

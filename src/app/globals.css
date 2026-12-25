@@ -25,6 +25,12 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+@utility container {
+  @variant lg {
+    max-width: none;
+  }
+}
+
 /* Custom Tailwind Classes for Unified Styling */
 
 @layer components {
@@ -168,15 +174,15 @@ body {
   }
 
   .container-max-w-sm {
-    @apply max-w-xl;
+    @apply max-w-xl lg:max-w-4xl;
   }
 
   .container-max-w-md {
-    @apply max-w-4xl;
+    @apply max-w-4xl lg:max-w-none;
   }
 
   .container-max-w-lg {
-    @apply max-w-6xl;
+    @apply max-w-6xl lg:max-w-none;
   }
 
   /* Text */

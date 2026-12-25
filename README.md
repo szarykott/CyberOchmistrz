@@ -7,6 +7,9 @@ Local machine needs:
 - **Node.js** (v20+ recommended, matches CI `actions/setup-node@v4` default)
 - **npm** (ships with Node)
 
+Model fuzzing and mutation campaigns require **Node.js 22 or newer**. Their
+dependencies are development-only; the exported application still needs no server.
+
 No global TypeScript install needed — `tsc` runs via `ts-jest` and `next` from `node_modules`.
 
 ## Quick Start
@@ -26,13 +29,21 @@ npm test             # Jest test suite
 
 **CyberOchmistrz** ("Cyber Steward") is a tool for a ship's second officer (ochmistrz) to prepare provisions for sailing cruises. Core features:
 
-1. **Cookbook** (`/przepisy`) — Browse, add, edit recipes with ingredients, difficulty ratings, meal types
-2. **Cruises** (`/rejsy`) — Create cruises (name, days, crew as tagged member list), assign recipes to each day via drag-and-drop with per-recipe portion count and meal slot, add extra supplies
+1. **Cookbook** (`/recipes`) — Browse and edit existing recipes with ingredients, difficulty ratings, meal types
+2. **Cruises** (`/cruises`) — Create cruises (name, days, crew as tagged member list), assign recipes to each day via drag-and-drop with per-recipe portion count and meal slot, add extra supplies
 3. **Shopping list generation** — Aggregate all ingredients from assigned recipes (scaled by each recipe's `crewCount`) + additional supplies into a categorized shopping list with CSV export
 4. **Diet coverage check** — Per (day, mealSlot) max-flow analysis reports whether each meal feeds every crew member given their diet (omnivore / vegetarian / vegan) and per-member ingredient exclusions
-5. **Supplies catalog** (`/skladniki`) — Browse and add ingredients/supplies used in recipes
+5. **Supplies catalog** (`/supplies`) — Browse ingredients/supplies used in recipes
 
-Static data (recipes, supplies) ships in JSON. Cruises persisted in `localStorage`. Deployed as static site to GitHub Pages with PWA support.
+Add catalog entries directly to `src/data/recipies.json` and `src/data/supplies.json`. Cruises persisted in `localStorage`. Deployed as static site to GitHub Pages with PWA support.
+
+## Intended Usage and Platform Requirements
+
+- The application is distributed as a static site. Users must be able to use it without running an application server or backend.
+- Supported platforms are PC, iOS, and Android.
+- Phones are the primary devices. Design everyday workflows for small screens and touch interaction first.
+- Cruise planning is often done on a computer, so its layout and interactions must also work well on desktop. It must remain usable on phones.
+- Preserve static-export compatibility when adding functionality. UI changes should be checked on phone layouts; cruise-planning changes should also be checked on desktop.
 
 ---
 
@@ -40,41 +51,78 @@ Static data (recipes, supplies) ships in JSON. Cruises persisted in `localStorag
 
 ```
 CyberOchmistrz/
+├── .agents/skills/domain-glossary/
+│   └── SKILL.md               # Clarify domain terminology and maintain the glossary
 ├── .cursorignore              # Excludes build artifacts from Cursor indexing
-├── .github/workflows/         # CI (test+build on PR) and CD (deploy to gh-pages on master push)
+├── .github/workflows/         # PR checks and gh-pages deployment
 ├── .vscode/                   # Debug launch configs for Next.js
+├── docs/                      # Domain documentation and Mermaid entity diagrams
 ├── public/                    # PWA manifest, static SVGs
+├── scripts/
+│   ├── model-testing.mjs      # Standalone campaign CLI, supervision, reports and replay
+│   └── model-testing.test.mjs # CLI lifecycle and reproducer integration tests
 ├── src/
 │   ├── app/                   # Next.js App Router (routes, layouts, pages)
 │   │   ├── layout.tsx         # Root layout: nav bar with links to 3 sections
 │   │   ├── page.tsx           # Landing page with hero + links
-│   │   ├── przepisy/          # /przepisy — recipe list, add, edit
-│   │   ├── rejsy/             # /rejsy — cruise list/detail, add, edit
-│   │   └── skladniki/         # /skladniki — supplies catalog, add
-│   ├── components/            # All React components (see below)
-│   │   └── AGENTS.md          # Component conventions for AI agents
-│   ├── data/                  # Static JSON catalogs
+│   │   ├── [...legacyPath]/  # Static redirects for bookmarks using the original Polish URLs
+│   │   ├── cruises/           # Cruise list, detail, provider, and layout
+│   │   │   ├── add/, edit/    # Cruise creation and editing pages and forms
+│   │   │   ├── forms/         # Crew editor shared by the cruise forms
+│   │   │   ├── details/       # Cruise information tab
+│   │   │   ├── mealPlan/      # Meal planning and assigned recipe editing
+│   │   │   └── supplies/      # Additional supplies and shopping list
+│   │   ├── recipes/           # Recipe list and details
+│   │   │   └── edit/          # Catalog recipe editor
+│   │   └── supplies/          # Supply catalog page and view
+│   ├── components/            # Shared UI controls
+│   │   ├── AGENTS.md          # Component conventions for AI agents
+│   │   ├── IngredientAmountEditor.tsx
+│   │   ├── IngredientListEditor.tsx
+│   │   └── StarRating.tsx
+│   ├── data/                  # Repositories and static JSON catalogs
+│   │   ├── cruiseRepository.ts # Cruise storage, JSON validation and file import/export
+│   │   ├── recipieRepository.ts # Read-only recipe catalog
+│   │   ├── supplyRepository.ts # Loads the immutable SupplyCatalog from static JSON
 │   │   ├── recipies.json      # ~20 recipes with ingredients, instructions
 │   │   └── supplies.json      # ~100 supplies with units, categories, veg flags
 │   ├── model/                 # Domain logic (no UI)
 │   │   ├── AGENTS.md          # Model layer rules for AI agents
-│   │   ├── cruiseData.ts      # Cruise CRUD, recipe assignment, shopping aggregation, CSV export
-│   │   ├── cruiseDietCoverage.ts  # Max-flow diet coverage (Dinic's algorithm), smart crewCount defaults
-│   │   ├── crew.ts            # CrewMember (with excludedSupplies), Diet type, DIET_REGISTRY
-│   │   ├── recipieData.ts     # Recipe loading, ingredient resolution, veg checks
-│   │   └── supplyData.ts      # Supply loading, filtering, validation
+│   │   ├── cruise/            # Immutable cruise aggregate and domain operations
+│   │   │   ├── index.ts       # Cruise details, child installation, and JSON export
+│   │   │   ├── crew.ts            # Immutable crew, member operations by ID, and diet registry
+│   │   │   ├── mealPlan/
+│   │   │   │   ├── cruiseDietCoverage.ts # Meal and day diet coverage
+│   │   │   │   ├── maxFlow.ts # Crew allocation for diet coverage
+│   │   │   │   └── index.ts  # Cruise days, recipe assignment snapshots and handles
+│   │   │   ├── supplies.ts    # Additional supply amounts, scaling, and grouping
+│   │   │   ├── shoppingList.ts # Derived shopping list and CSV generation
+│   │   │   └── internals.ts   # Shared immutable copying and ID generation
+│   │   ├── recipe.ts          # Immutable recipe, quantity scaling, and diet checks
+│   │   └── supply.ts          # Immutable Supply and catalog queries
 │   ├── types/                 # TypeScript interfaces and enums
-│   │   └── index.ts           # Supply, Ingredient, Recipie, Cruise, shopping list types
+│   │   └── index.ts           # Shared UI types
 │   └── utils/
-│       ├── cruiseFileIO.ts      # Cruise JSON export (download) and import (parse file)
 │       ├── markdownExport.ts    # Markdown export for cruise menu (days, slots, recipes)
-│       ├── maxFlow.ts           # Dinic's max-flow algorithm used by diet coverage
 │       └── polishDeclension.ts  # Polish grammatical number for units
-├── test/                      # Jest test suite (~18 test files)
-│   └── AGENTS.md              # Test conventions for AI agents
+├── test/                      # Jest test suite
+│   ├── AGENTS.md              # Test conventions for AI agents
+│   ├── modelCampaign/
+│   │   ├── properties.ts      # Generators, invariants, command sequences and allocation oracle
+│   │   ├── worker.ts          # Isolated fast-check batch and seed/path replay
+│   │   ├── fuzz.ts            # Jazzer.js restoration and allocation targets
+│   │   └── tsconfig.json      # Compile standalone targets without Next.js
+│   ├── modelProperties.test.ts # Deterministic properties shared with mutation testing
+│   ├── cruiseIntentions.test.ts  # Immutable cruise operations
+│   ├── cruiseRestoration.test.ts # Serialized cruise restoration
+│   ├── legacyRedirect.test.tsx # Bookmark query and fragment preservation
+│   └── cruiseUi.test.tsx      # Cruise UI interactions
+├── GLOSSARY.md                # Canonical domain definitions and Polish equivalents
 ├── package.json
 ├── next.config.ts             # Static export + PWA config
 ├── jest.config.js
+├── jest.model.config.js       # Model test profile excluding cruise UI tests
+├── stryker.config.mjs         # Automated model mutations and checkpoint events
 └── tsconfig.json
 ```
 
@@ -95,7 +143,94 @@ CyberOchmistrz/
 - **Tailwind CSS 4** (via `@tailwindcss/postcss`) — Utility-first styling
 - **Jest 30 + ts-jest** — Unit testing
 - **jest-theories** — Parameterized test cases
+- **Testing Library + jest-environment-jsdom** — DOM interaction tests
 - **ESLint 9 + eslint-config-next** — Linting
+- **fast-check** — Property tests, generated operation sequences, and counterexample shrinking
+- **Jazzer.js** — Coverage-guided fuzzing with persistent input corpora
+- **StrykerJS + Jest runner** — Automated mutation testing of the model
+
+---
+
+## Standalone Model Testing
+
+All campaigns run through the CLI without an agent, application server, browser,
+or external reporting service. Use Node.js 22+ and install with `npm ci`.
+The supervisor caps each Node process heap at 1 GiB. Stryker runs two workers;
+allow several GiB of available RAM. Linux is the CI platform; other operating
+systems have not been verified for the native Jazzer.js dependency.
+
+```bash
+npm run test:model:quick                          # Existing non-UI tests plus bounded properties
+npm run test:model -- --engine properties --seconds 60
+npm run test:model -- --engine fuzz --seconds 60
+npm run test:model -- --engine mutation --seconds 120
+npm run test:model -- --seconds 3600               # All three engines, up to one hour EACH
+npm run test:model -- --engine mutation --seconds 120 --mutate src/model/cruise/mealPlan/index.ts
+npm run test:model -- --replay reports/model-testing/<run>/<finding>.json
+npm run test:model:cli                            # Lifecycle, timeout, finding and replay checks
+npm run test:model -- --help
+```
+
+`--seconds` accepts 1–86400 seconds **per engine**, including engine startup.
+Compilation has a separate two-minute limit. Engines run sequentially in the
+order properties, fuzz, mutation. Stryker finishes early when all mutants have
+been processed. Campaigns and the new property tests are opt-in: `npm test`
+excludes them, while `test:model:quick` includes the bounded property tests.
+CI runs only the existing test suite and build.
+
+Property campaigns rotate restoration, invalid-input validation, shopping-list
+aggregation, allocation, diet coverage, and cruise operation sequences. Each
+batch uses a new seed and up to 100 examples. The allocation oracle exhaustively
+searches small assignments independently of Dinic's algorithm. Shopping-list
+checks use exact bounded integers, so rounding does not create false positives.
+Expected validation rejections are caught only at the restoration boundary.
+
+Jazzer.js instruments compiled model code and alternates restoration and
+allocation targets in batches of at most 30 seconds. Restoration starts with
+valid generated exports and malformed JSON. Its corpus persists under
+`.model-testing/corpus/` between campaigns. Findings trigger a new process;
+the campaign continues and groups repeated signatures. Fast-check shrinks
+failures before reporting. Jazzer crash minimization is attempted for new
+findings when the remaining budget permits; otherwise the original input is
+retained and `minimized` is false. A saved input is a reproducer, not proof that
+it is globally minimal or that every distinct defect has been found.
+
+The CLI prints the report directory. Each run creates:
+
+- `README.md` and `summary.json`: commit, dirty-worktree flag, tool versions,
+  parameters, execution counts, statuses, and an index of findings.
+- `property-*.json`: seed, shrink path, counterexample, assertion stack, and replay command.
+- `fuzz-*.json`, input artifacts, and logs: target, original or minimized input,
+  failure signature, and replay command.
+- `mutation/mutation.html` and `mutation/mutation.json` after a completed Stryker
+  run. `mutation/events/` contains results written during the run, including
+  individual mutant locations and statuses, even if the budget expires early.
+
+Replay uses the current checkout and installed dependency versions. Keep the
+reported revision and lockfile for reproducibility; a dirty worktree is recorded
+but is not archived. Property and fuzz finding JSON files support `--replay`.
+To investigate a mutation survivor, use its location from the Stryker report and
+rerun mutation testing with `--mutate` set to that source file. Survivors and
+uncovered mutants indicate test gaps or equivalent mutations, not confirmed
+product defects. Runtime errors and timeouts have separate mutant statuses.
+
+Exit codes: **0** means no findings within the observed budget, **1** means
+findings (or a reproduced failure), **2** means infrastructure failure or
+interruption. A failed reproduction exits 0 with `not-reproduced`. The report
+distinguishes engine completion, budget exhaustion, infrastructure failure,
+and interruption. Budget exhaustion does not claim full exploration. Reports
+are checkpointed after batches; a supervisor deadline terminates the entire
+child process group, including synchronous loops. SIGINT/SIGTERM preserve the
+summary; SIGKILL or machine failure can leave only the previous checkpoint.
+
+`--self-test` injects a deliberately false property and a controlled fuzz
+exception. Use it with `--engine properties` or `--engine fuzz` to verify finding
+capture without changing production code. These synthetic findings exit 1 and
+are identified in their reports.
+
+Model campaigns have no GitHub Actions workflow or scheduled CI runs. Run them
+locally through the CLI. Generated reports, corpus, compiled targets, and
+mutation sandboxes are ignored by Git.
 
 ---
 
@@ -103,33 +238,28 @@ CyberOchmistrz/
 
 No state library (Redux, Zustand, etc.). Pattern:
 
-- **Static data:** direct `import` of JSON files
-- **Mutable data:** `localStorage` with SSR guard (`typeof window === 'undefined'` returns empty)
-- **Component state:** React `useState` + `useEffect` for hydration
-- Each page that needs cruise data calls `getCruises()` / `getCruiseById()` which reads `localStorage` synchronously
-- Mutations call `saveCruise()` which writes back to `localStorage`, then component re-reads
+- **Static data:** Recipe and supply repositories read bundled JSON and return data synchronously. Recipes are immutable domain objects. Supply queries share an owned, immutable catalog and read-only views.
+- **Persistent data:** `cruiseRepository` exposes asynchronous queries and writes. It uses `localStorage` in the browser and restores immutable `Cruise` instances before returning them.
+- **Restoration:** file imports and stored data are parsed as `unknown` and validated by `restoreCruise` in the cruise repository before use or persistence. Existing cruise IDs and recipe snapshots are preserved; new cruise IDs are UUIDs.
+- **Cruise state:** `Cruise` owns details and installs edits to `MealPlan`, `CruiseSupplies`, and `Crew`. Child operations return their own immutable values. Effective edits share untouched branches, and no-op edits return the original cruise. Forms apply drafts on save. Assignments expose immutable recipe snapshots and use identity handles for edits, moves, and removal. Cruise JSON serialization preserves the existing storage format. `shoppingList.aggregate(supplyCatalog)` derives quantities from the current cruise. The cruise provider applies changes in order and publishes each changed instance after a successful save.
+- **Component state:** React `useState` + `useEffect` handles local state and hydration.
 
 ---
 
 ## Known Issues and Tech Debt
 
 1. **localStorage only** — No sync between devices, no backend
-2. **No online recipe/supply editing** — New items generate JSON for manual file merge
-3. **No day add/remove** — Cruise day count fixed at creation (edit can change length but warns about recipe loss)
+2. **No online recipe/supply editing** — The existing recipe editor exports JSON for manual file updates
+3. **No individual day add/remove** — Cruise duration can be changed; shortening warns when it removes recipes
 4. **Typo in codebase** — "recipie" used consistently instead of "recipe" (in filenames, types, variables) — intentional per `.DotSettings` dictionary
-5. **Callback type mismatch** — `CruiseSuppliesTab` declares `onSupplyChange(cruise)` but parent passes zero-arg refresh function
-6. **DnD ID parsing fragility** — `activeId.split('-')` assumes recipe IDs don't contain hyphens
 
 ---
 
-## Polish Domain Glossary (additions)
+## Domain Glossary
 
-| Term                    | Meaning                     | Where used                      |
-| ----------------------- | --------------------------- | --------------------------------|
-| dieta wegetariańska     | vegetarian diet             | UI tags, coverage report        |
-| dieta wegańska          | vegan diet                  | UI tags, coverage report        |
-| wszystkożerna           | omnivore (diet tag)         | diet tag registry               |
-| załogant / załoganci    | crew member / crew members  | cruise model, form fields       |
+Read [GLOSSARY.md](GLOSSARY.md) for domain definitions and Polish equivalents. The repository-local [domain-glossary skill](.agents/skills/domain-glossary/SKILL.md) helps resolve ambiguous terminology and maintain agreed definitions without changing application code or creating ADRs.
+
+See [domain entity diagrams](docs/domain-model.md) for relationships and mappings to code.
 
 ---
 

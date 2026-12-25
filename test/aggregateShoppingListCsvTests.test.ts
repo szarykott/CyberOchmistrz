@@ -1,8 +1,9 @@
-import { AggregatedShoppingList, AggregatedItem, Supply } from '../src/types';
-import { generateShoppingListCSV } from '../src/model/cruiseData';
+import { AggregatedItem, AggregatedShoppingList } from '../src/model/cruise/shoppingList';
+import { Supply } from '../src/model/supply';
+import { generateShoppingListCSV } from '../src/model/cruise/shoppingList';
 
 describe('generateShoppingListCSV', () => {
-  const createMockSupply = (id: string, name: string, unit: string, category: string, description?: string): Supply => ({
+  const createMockSupply = (id: string, name: string, unit: string, category: string, description?: string): Supply => Supply.fromData({
     id,
     name,
     unit,

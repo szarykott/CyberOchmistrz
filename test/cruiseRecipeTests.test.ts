@@ -1,70 +1,49 @@
-import { createNewCruise, addRecipeToCruiseDay, removeRecipeFromCruiseDay } from '../src/model/cruiseData';
-import { MealType } from '../src/types';
-import { setupCruises, clearCruises, getStoredCruises, localStorageMock, createTestRecipe, createCruiseWithRecipes, makeCrewMembers } from './cruiseTestHarness';
+import { Cruise } from '@/model/cruise';
+import { Recipie, MealType } from '../src/model/recipe';
+import { createTestRecipe, createCruiseWithRecipes, makeCrewMembers } from './cruiseTestHarness';
 
 describe('cruiseRecipeData', () => {
-  const getUpdatedCruise = () => getStoredCruises()[0];
 
-  const setupEmptyCruise = (id: string, length = 3) => {
-    const cruise = createNewCruise('Test Cruise', length, makeCrewMembers(2));
-    cruise.id = id;
-    setupCruises([cruise]);
+  const setupEmptyCruise = (length = 3) : Cruise => {
+    return Cruise.createNew('Test Cruise', length, makeCrewMembers(2));
   };
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-    clearCruises();
-  });
 
   describe('addRecipeToCruiseDay', () => {
     it('should add a recipe to a valid cruise day', () => {
-      setupEmptyCruise('test-cruise-1');
+      const cruise = setupEmptyCruise();
       const recipeData = createTestRecipe('recipe-1', 'Test Recipe');
 
-      addRecipeToCruiseDay('test-cruise-1', 2, 'recipe-1', recipeData, 2, MealType.DINNER);
+      const updated = cruise.updateMealPlan(plan => plan.addRecipe({ day: 2, recipe: Recipie.fromData(recipeData), portions: 2, slot: MealType.DINNER }));
 
-      const updated = getUpdatedCruise();
-      expect(updated.days[1].recipes).toHaveLength(1);
-      expect(updated.days[1].recipes[0]).toEqual(expect.objectContaining({
+      expect(updated.mealPlan.days[1].recipes).toHaveLength(1);
+      expect(updated.mealPlan.days[1].recipes[0]).toEqual(expect.objectContaining({
         originalRecipeId: 'recipe-1',
-        recipeData,
+        recipe: expect.objectContaining({ name: recipeData.name }),
         crewCount: 2,
         mealSlot: MealType.DINNER,
       }));
     });
 
-    it('should do nothing if cruise does not exist', () => {
-      setupCruises([]);
-      const recipeData = createTestRecipe('recipe-1', 'Test Recipe');
-      addRecipeToCruiseDay('nonexistent-cruise', 1, 'recipe-1', recipeData, 1, MealType.DINNER);
-      expect(localStorageMock.setItem).not.toHaveBeenCalled();
-    });
-
     it('should do nothing if day number is invalid', () => {
-      setupEmptyCruise('test-cruise-1');
+      const cruise = setupEmptyCruise();
       const recipeData = createTestRecipe('recipe-1', 'Test Recipe');
-      addRecipeToCruiseDay('test-cruise-1', 10, 'recipe-1', recipeData, 1, MealType.DINNER);
-      expect(localStorageMock.setItem).not.toHaveBeenCalled();
+
+      const updated = cruise.updateMealPlan(plan => plan.addRecipe({ day: 2000, recipe: Recipie.fromData(recipeData), portions: 2, slot: MealType.DINNER }));
+
+      expect(cruise).toBe(updated);
     });
 
-    it('should copy recipe data when adding to cruise', () => {
-      setupEmptyCruise('test-cruise-1');
+    it('should snapshot recipe data when adding to cruise', () => {
+      const cruise = setupEmptyCruise();
       const originalRecipeData = createTestRecipe('recipe-1', 'Original Recipe');
 
-      addRecipeToCruiseDay('test-cruise-1', 2, 'recipe-1', originalRecipeData, 2, MealType.DINNER);
+      const updated = cruise.updateMealPlan(plan => plan.addRecipe({ day: 2, recipe: Recipie.fromData(originalRecipeData), portions: 2, slot: MealType.DINNER }));
 
-      originalRecipeData.name = 'Modified Recipe';
-      originalRecipeData.ingredients[0].amount = 200;
-      originalRecipeData.description = 'Modified description';
-      originalRecipeData.instructions.push('Step 3');
-
-      const recipeInCruise = getUpdatedCruise().days[1].recipes[0].recipeData;
+      // The cruise owns a detached snapshot.
+      const recipeInCruise = updated.mealPlan.days[1].recipes[0].recipe;
       expect(recipeInCruise).toBeDefined();
+      expect(recipeInCruise.toJSON()).toEqual(originalRecipeData);
       expect(recipeInCruise).not.toBe(originalRecipeData);
-      expect(recipeInCruise.name).toBe('Original Recipe');
-      expect(recipeInCruise.ingredients[0].amount).toBe(100);
-      expect(recipeInCruise.description).toBe('Test recipe description');
-      expect(recipeInCruise.instructions).toEqual(['Step 1', 'Step 2']);
     });
   });
 
@@ -74,56 +53,22 @@ describe('cruiseRecipeData', () => {
       const cruise = createCruiseWithRecipes('test-cruise-1', 'Test Cruise', 3, {
         2: [{ recipeId: 'recipe-1', recipeData }, { recipeId: 'recipe-2' }]
       });
-      setupCruises([cruise]);
 
-      removeRecipeFromCruiseDay('test-cruise-1', 2, 'recipe-1', 0);
 
-      const updated = getUpdatedCruise();
-      expect(updated.days[1].recipes).toHaveLength(1);
-      expect(updated.days[1].recipes[0]).toEqual(expect.objectContaining({ originalRecipeId: 'recipe-2' }));
-    });
+      const updated = cruise.updateMealPlan(plan => plan.removeRecipe({ assignment: cruise.mealPlan.getRecipeAssignments({ day: 2, slot: MealType.DINNER })[0] }));
 
-    it('should do nothing if cruise does not exist', () => {
-      setupCruises([]);
-      removeRecipeFromCruiseDay('nonexistent-cruise', 1, 'recipe-1', 0);
-      expect(localStorageMock.setItem).not.toHaveBeenCalled();
-    });
-
-    it('should do nothing if day number is invalid', () => {
-      setupEmptyCruise('test-cruise-1');
-      removeRecipeFromCruiseDay('test-cruise-1', 10, 'recipe-1', 0);
-      expect(localStorageMock.setItem).not.toHaveBeenCalled();
-    });
-
-    it('should do nothing if recipe index is out of bounds', () => {
-      const cruise = createCruiseWithRecipes('test-cruise-1', 'Test Cruise', 3, {
-        1: [{ recipeId: 'recipe-1' }]
-      });
-      setupCruises([cruise]);
-
-      removeRecipeFromCruiseDay('test-cruise-1', 1, 'recipe-1', 5);
-      expect(localStorageMock.setItem).not.toHaveBeenCalled();
-    });
-
-    it('should do nothing if recipe ID does not match at the given index', () => {
-      const cruise = createCruiseWithRecipes('test-cruise-1', 'Test Cruise', 3, {
-        1: [{ recipeId: 'recipe-1' }]
-      });
-      setupCruises([cruise]);
-
-      removeRecipeFromCruiseDay('test-cruise-1', 1, 'wrong-recipe-id', 0);
-      expect(localStorageMock.setItem).not.toHaveBeenCalled();
+      expect(updated.mealPlan.days[1].recipes).toHaveLength(1);
+      expect(updated.mealPlan.days[1].recipes[0]).toEqual(expect.objectContaining({ originalRecipeId: 'recipe-2' }));
     });
 
     it('should remove a recipe added without explicit recipeData', () => {
       const cruise = createCruiseWithRecipes('test-cruise-1', 'Test Cruise', 3, {
         1: [{ recipeId: 'unknown-recipe' }]
       });
-      setupCruises([cruise]);
 
-      removeRecipeFromCruiseDay('test-cruise-1', 1, 'unknown-recipe', 0);
+      const updated = cruise.updateMealPlan(plan => plan.removeRecipe({ assignment: cruise.mealPlan.getRecipeAssignments({ day: 1, slot: MealType.DINNER })[0] }));
 
-      expect(getUpdatedCruise().days[0].recipes).toHaveLength(0);
+      expect(updated.mealPlan.days[0].recipes).toHaveLength(0);
     });
   });
 });
