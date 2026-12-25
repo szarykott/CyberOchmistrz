@@ -19,7 +19,7 @@ function comparable(item: Entry) {
   return JSON.stringify(values);
 }
 
-export async function mergeCookbooks(first: Cookbook, second: Cookbook, resolve: Resolve) {
+export async function mergeCookbooks(first: Cookbook, second: Cookbook, resolve: Resolve, pairs: ReadonlyMap<string, string> = new Map()) {
   const left = first.toJSON();
   const right = second.toJSON();
   const stats = { added: 0, identical: 0, conflicts: 0 };
@@ -30,7 +30,8 @@ export async function mergeCookbooks(first: Cookbook, second: Cookbook, resolve:
     const ids = new Map<string, string>();
     for (const item of incoming) {
       const match = entries.find(entry => entry.id === item.id)
-        ?? entries.find(entry => normalizeName(entry.name) === normalizeName(item.name));
+        ?? entries.find(entry => normalizeName(entry.name) === normalizeName(item.name))
+        ?? ('unit' in item && pairs.has(item.id) ? entries.find(entry => entry.id === pairs.get(item.id)) : undefined);
       if (!match) {
         entries.push(item);
         ids.set(item.id, item.id);

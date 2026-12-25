@@ -208,7 +208,7 @@ function readProducts(sheet: Worksheet) {
   return result;
 }
 
-type Resolver = (name: string, ingredients: readonly SupplyData[]) => Promise<string>;
+type Resolver = (name: string, ingredients: readonly SupplyData[], location: string) => Promise<string>;
 
 export async function importCookbook(data: ArrayBuffer, resolveMissing?: Resolver) {
   const { Workbook } = await import('exceljs');
@@ -267,7 +267,7 @@ export async function importCookbook(data: ArrayBuffer, resolveMissing?: Resolve
         const key = normalizeName(label);
         let id = byName.get(key);
         if (!id && resolveMissing) {
-          id = await resolveMissing(label, ingredients);
+          id = await resolveMissing(label, ingredients, sheet.name + "!" + first.address);
           if (!ingredients.some(item => item.id === id)) fail(first, 'Nieprawidłowy zamiennik');
           byName.set(key, id);
         }

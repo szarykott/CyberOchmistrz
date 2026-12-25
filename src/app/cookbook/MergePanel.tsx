@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Cookbook } from '@/model/cookbook';
+import { suggestPairs } from '@/model/productMatching';
 import { Conflict, Decision, mergeCookbooks } from '@/model/cookbookMerge';
 import { useCookbook } from './CookbookProvider';
 
@@ -59,6 +60,40 @@ function Comparison({ conflict, choose, cancel }: Pending) {
   </section>;
 }
 
+type Suggestions = {
+  groups: ReturnType<typeof suggestPairs>;
+  submit: (pairs: Map<string, string>) => void;
+  cancel: () => void;
+};
+
+function SuggestionsPanel({ groups, submit, cancel }: Suggestions) {
+  const [pairs, setPairs] = useState(new Map<string, string>());
+  const used = new Set(pairs.values());
+  return <section className="space-y-4">
+    <h3 className="font-bold">Podobne produkty</h3>
+    <p>Wskaż pary do porównania. Pozostałe produkty zachowają osobne wpisy.</p>
+    <button className="btn-secondary" onClick={() => submit(new Map())}>Pomiń sugestie</button>
+    {groups.map(({ item, candidates }) => <fieldset key={item.id} className="border-t py-2 min-w-0">
+      <legend className="font-semibold">{item.name} · {item.category} · {item.unit}</legend>
+      {candidates.map(({ product, reason }) => <label key={product.id} className="flex items-center gap-3 py-2">
+        <input type="checkbox" checked={pairs.get(item.id) === product.id}
+          disabled={used.has(product.id) && pairs.get(item.id) !== product.id}
+          onChange={event => {
+            const next = new Map(pairs);
+            if (event.target.checked) next.set(item.id, product.id);
+            else next.delete(item.id);
+            setPairs(next);
+          }}/>
+        <span>{product.name} · {product.category} · {product.unit}
+          <small className="block">{reason}{item.unit !== product.unit && ' · różne jednostki'}</small>
+        </span>
+      </label>)}
+    </fieldset>)}
+    <button className="btn-primary" onClick={() => submit(pairs)}>Dalej · wybrane pary: {pairs.size}</button>
+    <button className="btn-secondary" onClick={cancel}>Anuluj</button>
+  </section>;
+}
+
 interface Props {
   read: (file: File) => Promise<Cookbook>;
   download: (book: Cookbook) => Promise<void>;
@@ -72,6 +107,7 @@ export default function MergePanel({ read, download, run, busy, onLock }: Props)
   const [external, setExternal] = useState(false);
   const [first, setFirst] = useState<File>();
   const [second, setSecond] = useState<File>();
+  const [suggestions, setSuggestions] = useState<Suggestions>();
   const [pending, setPending] = useState<Pending>();
   const [result, setResult] = useState<Result>();
   const [name, setName] = useState('');
@@ -87,7 +123,11 @@ export default function MergePanel({ read, download, run, busy, onLock }: Props)
     if (!second || (external && !first)) return;
     const left = external && first ? await read(first) : book;
     const right = await read(second);
-    const merged = await mergeCookbooks(left, right, resolve);
+    const groups = suggestPairs(left.toJSON().supplies, right.toJSON().supplies);
+    const pairs = groups.length ? await new Promise<Map<string, string>>((submit, cancel) => {
+      setSuggestions({ groups, submit, cancel });
+    }).finally(() => setSuggestions(undefined)) : undefined;
+    const merged = await mergeCookbooks(left, right, resolve, pairs);
     setResult(merged);
     setName(left.name);
     setAuthor(left.author);
@@ -111,7 +151,7 @@ export default function MergePanel({ read, download, run, busy, onLock }: Props)
 
   return <section className="container-white p-4 space-y-3">
     <h2 className="text-xl font-semibold">Scalanie książek</h2>
-    {!result && !pending && <fieldset className="space-y-3 min-w-0" disabled={busy}>
+    {!result && !pending && !suggestions && <fieldset className="space-y-3 min-w-0" disabled={busy}>
       <select aria-label="Tryb scalania" className="input-field" value={external ? 'files' : 'active'}
         onChange={e => { setExternal(e.target.value === 'files'); setFirst(undefined); }}>
         <option value="active">Dołącz książkę do aktywnej</option>
@@ -121,6 +161,7 @@ export default function MergePanel({ read, download, run, busy, onLock }: Props)
       <label className="block">Dołączany plik<input className="input-field" type="file" accept=".xlsx" onChange={e => setSecond(e.target.files?.[0])}/></label>
       <button disabled={!second || (external && !first)} className="btn-primary" onClick={() => run(merge)}>Porównaj książki</button>
     </fieldset>}
+    {suggestions && <SuggestionsPanel {...suggestions}/>}
     {pending && <Comparison key={JSON.stringify(pending.conflict.second)} {...pending}/>}
     {result && <fieldset disabled={busy} className="space-y-3 min-w-0">
       <p>Dodane wpisy: {result.stats.added} · Identyczne: {result.stats.identical} · Rozstrzygnięte konflikty: {result.stats.conflicts}</p>

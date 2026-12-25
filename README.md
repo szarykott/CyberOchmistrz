@@ -102,6 +102,7 @@ CyberOchmistrz/
 │   │   │   └── internals.ts   # Shared immutable copying and ID generation
 │   │   ├── cookbook.ts        # Immutable cookbook and reference validation
 │   │   ├── cookbookMerge.ts   # Conflict decisions and ingredient remapping
+│   │   ├── productMatching.ts # Optional suggestions with Polish spelling and token comparison
 │   │   ├── recipe.ts          # Immutable recipe, quantity scaling, and diet checks
 │   │   └── supply.ts          # Immutable Supply and catalog queries
 │   ├── types/                 # TypeScript interfaces and enums

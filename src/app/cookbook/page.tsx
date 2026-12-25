@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { findCandidates } from '@/model/productMatching';
 import MergePanel from './MergePanel';
 import { Cookbook } from '@/model/cookbook';
 import type { SupplyData } from '@/model/supply';
@@ -31,6 +32,7 @@ function Summary({ book }: { book: Cookbook }) {
 }
 
 interface Missing {
+  location: string;
   name: string;
   ingredients: readonly SupplyData[];
   resolve: (id: string) => void;
@@ -45,9 +47,9 @@ export default function CookbookPage() {
   const [busy, setBusy] = useState(false);
   const [merging, setMerging] = useState(false);
 
-  function resolveMissing(name: string, ingredients: readonly SupplyData[]) {
+  function resolveMissing(name: string, ingredients: readonly SupplyData[], location: string) {
     return new Promise<string>((resolve, reject) => {
-      setMissing({ name, ingredients, resolve, reject });
+      setMissing({ location, name, ingredients, resolve, reject });
     }).finally(() => setMissing(undefined));
   }
 
@@ -89,10 +91,17 @@ export default function CookbookPage() {
     {!preview && <MergePanel run={run} download={download} busy={busy} onLock={setMerging}
       read={async file => importCookbook(await file.arrayBuffer(), resolveMissing)} />}
     {missing && <section className="space-y-3">
+      <p>{missing.location}</p>
       <label>Nieznany składnik „{missing.name}”. Wybierz zamiennik we wszystkich przepisach.
         <select className="input-field" defaultValue="" onChange={event => missing.resolve(event.target.value)}>
           <option value="" disabled>Wybierz składnik</option>
+          <optgroup label="Podobne nazwy">
+            {findCandidates({ name: missing.name, category: '' }, missing.ingredients).map(({ product, reason }) =>
+              <option key={product.id} value={product.id}>{product.name} ({product.unit}) — {reason}</option>)}
+          </optgroup>
+          <optgroup label="Wszystkie składniki">
           {missing.ingredients.map(item => <option key={item.id} value={item.id}>{item.name} ({item.unit})</option>)}
+          </optgroup>
         </select>
       </label>
       <button className="btn-secondary" onClick={() => missing.reject()}>Anuluj</button>
