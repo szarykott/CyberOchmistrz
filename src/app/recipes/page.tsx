@@ -1,15 +1,15 @@
 "use client";
 
+import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import { useState, useEffect } from 'react';
 import RecipeList from './RecipeList';
 import RecipeDetail from './RecipeDetail';
-import { recipieRepository } from '@/data/recipieRepository';
 import { Recipie } from '@/model/recipe';
 
 export default function RecipesPage() {
   const [selectedDish, setSelectedDish] = useState<Recipie | null>(null);
   const [mobileView, setMobileView] = useState<'list' | 'detail'>('list');
-  const dishes = recipieRepository.getAll();
+  const dishes = useCookbook().book.recipies;
 
   // Auto-select first dish if no dish is selected
   useEffect(() => {

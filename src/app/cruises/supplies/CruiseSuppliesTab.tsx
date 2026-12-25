@@ -1,13 +1,14 @@
 'use client';
 
+import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import { useState, useEffect } from 'react';
 import { groupSuppliesByCategory, type AdditionalSupplyCategoryGroup, type CategoryGroup } from '../../../model/cruise/supplies';
-import { supplyCatalog } from '../../../data/supplyRepository';
 import { declineUnit } from '../../../utils/polishDeclension';
 import IngredientAmountEditor from '@/components/IngredientAmountEditor';
 import { useCruise } from '@/app/cruises/CruiseProvider';
 
 export default function CruiseSuppliesTab() {
+  const { book: { catalog: supplyCatalog } } = useCookbook();
   const [showIngredients, setShowIngredients] = useState<boolean>(false);
   const [filterText, setFilterText] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
@@ -25,7 +26,7 @@ export default function CruiseSuppliesTab() {
     setSuppliesByCategory(grouped);
     // Reset category filter when changing ingredient type
     setSelectedCategory('');
-  }, [showIngredients]);
+  }, [showIngredients, supplyCatalog]);
 
   // Group shopping list items by category using domain function
   useEffect(() => {

@@ -1,10 +1,11 @@
 "use client";
 
+import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import { useState, useMemo } from 'react';
-import { supplyCatalog } from '@/data/supplyRepository';
 import { isIngredient, Supply } from '@/model/supply';
 
 export default function SupplyCatalogView() {
+  const { book: { catalog: supplyCatalog } } = useCookbook();
   const [searchText, setSearchText] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [dietFilter, setDietFilter] = useState<'all' | 'vegetarian' | 'vegan'>('all');
@@ -14,7 +15,7 @@ export default function SupplyCatalogView() {
   const categories = useMemo(() => {
     const uniqueCategories = Array.from(new Set(supplyCatalog.all.map((supply: Supply) => supply.category)));
     return uniqueCategories.sort();
-  }, []);
+  }, [supplyCatalog]);
 
   // Filter supplies based on current filters
   const filteredSupplies = useMemo(() => {
@@ -46,7 +47,7 @@ export default function SupplyCatalogView() {
         return true;
       })
       .sort((a, b) => a.name.localeCompare(b.name, 'pl'));
-  }, [searchText, selectedCategory, dietFilter, showIngredientsOnly]);
+  }, [supplyCatalog, searchText, selectedCategory, dietFilter, showIngredientsOnly]);
 
   return (
     <main className="container mx-auto px-4 py-8">

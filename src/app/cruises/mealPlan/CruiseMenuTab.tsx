@@ -1,7 +1,7 @@
 'use client';
 
+import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import { useState, useEffect } from 'react';
-import { recipieRepository } from '../../../data/recipieRepository';
 import { generateMarkdown } from '../../../utils/markdownExport';
 import RecipeList from '@/app/recipes/RecipeList';
 import RecipeIngredientEditor from './RecipeIngredientEditor';
@@ -28,6 +28,7 @@ import { useCruise } from '@/app/cruises/CruiseProvider';
 
 export default function CruiseMenuTab() {
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const { book } = useCookbook();
   const { cruise, setCruise } = useCruise();
   const [mobileView, setMobileView] = useState<'days' | 'details' | 'recipes'>('days');
   const [editingRecipe, setEditingRecipe] = useState<RecipeAssignment | null>(null);
@@ -104,7 +105,7 @@ export default function CruiseMenuTab() {
     setActiveId(event.active.id as string);
     const data = event.active.data.current;
     setActiveRecipe(data?.type === 'recipe' ? data.assignment.recipe :
-      data?.type === 'catalog-recipe' ? recipieRepository.getById(data.recipeId) ?? null : null);
+      data?.type === 'catalog-recipe' ? book.recipies.find(item => item.id === data.recipeId) ?? null : null);
   };
 
   const handleDragOver = (event: DragOverEvent) => {
@@ -157,7 +158,7 @@ export default function CruiseMenuTab() {
       if (targetDay !== selectedDay) return;
 
       const recipeId: string = activeData.recipeId;
-      const fullRecipe = recipieRepository.getById(recipeId);
+      const fullRecipe = book.recipies.find(item => item.id === recipeId);
       if (!fullRecipe) return;
 
       const destination = { day: targetDay, slot: targetSlot };

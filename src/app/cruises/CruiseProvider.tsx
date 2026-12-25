@@ -1,4 +1,4 @@
-import { supplyCatalog } from '@/data/supplyRepository';
+import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import { SupplyCatalog } from '@/model/supply';
 import { createContext, ReactNode, useContext, useEffect, useState, useRef } from 'react';
 import { Cruise } from '@/model/cruise';
@@ -17,6 +17,7 @@ type CruiseProviderProps = {
 const CruiseContext = createContext<CruiseContextValue>(null!);
 
 export function CruiseProvider({ cruiseId, children }: CruiseProviderProps) {
+  const { book: { catalog: supplyCatalog } } = useCookbook();
   const [cruise, setCruiseState] = useState<Cruise>();
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -38,7 +39,7 @@ export function CruiseProvider({ cruiseId, children }: CruiseProviderProps) {
       if (active) setLoadError('Nie udało się wczytać rejsu');
     });
     return () => { active = false; };
-  }, [cruiseId]);
+  }, [cruiseId, supplyCatalog]);
 
   const setCruise: CruiseContextValue['setCruise'] = (update) => {
     const saved = saveQueue.current.then(async () => {
@@ -89,6 +90,7 @@ export function useCruise(): CruiseContextValue {
 }
 
 export function useAvailableSupplies() {
+  const { book: { catalog: supplyCatalog } } = useCookbook();
   const local = useContext(CruiseContext)?.cruise.catalog;
   if (!local) return supplyCatalog;
   return new SupplyCatalog([

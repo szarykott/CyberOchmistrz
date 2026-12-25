@@ -1,7 +1,6 @@
 "use client";
 
-import { supplyCatalog } from '@/data/supplyRepository';
-import Link from 'next/link';
+import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import StarRating from '@/components/StarRating';
 import { declineUnit } from '@/utils/polishDeclension';
 import { Recipie } from '@/model/recipe';
@@ -64,6 +63,7 @@ function Ingredient({
 }
 
 export default function RecipeDetail({ dish: recipie }: RecipeDetailProps) {
+  const { book: { catalog: supplyCatalog } } = useCookbook();
   if (!recipie) {
     return (
       <div className="h-full flex items-center justify-center">
@@ -108,12 +108,6 @@ export default function RecipeDetail({ dish: recipie }: RecipeDetailProps) {
       <div className="overflow-y-auto flex-grow p-3 md:p-4">
         <div className="flex justify-between items-center mb-4">
           <p className="text-sm md:text-base text-muted-dark">{recipie.description}</p>
-          <Link
-            href={`/recipes/edit?id=${recipie.id}`}
-            className="btn-primary flex-shrink-0 ml-2 px-3 py-1.5 text-sm"
-          >
-            Edytuj
-          </Link>
         </div>
 
         <div className="mb-5 md:mb-6">

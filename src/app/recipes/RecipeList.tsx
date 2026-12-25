@@ -1,7 +1,6 @@
 "use client";
 
-import { supplyCatalog } from '@/data/supplyRepository';
-import { recipieRepository } from '@/data/recipieRepository';
+import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import { useState } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import StarRating from '@/components/StarRating';
@@ -78,7 +77,8 @@ function DietBadge({ isVegetarian, isVegan }: { isVegetarian: boolean; isVegan: 
 }
 
 export default function RecipeList({ onSelectRecipie, selectedRecipieId, isDraggable = false }: RecipeListProps) {
-  const allRecipies = recipieRepository.getAll();
+  const { book: { catalog: supplyCatalog } } = useCookbook();
+  const allRecipies = useCookbook().book.recipies.slice();
   const [filteredRecipies, setFilteredRecipies] = useState<Recipie[]>(allRecipies);
   const [filterType, setFilterType] = useState<string>('wszystkie');
   const [filterDiet, setFilterDiet] = useState<'all' | 'vegetarian' | 'vegan'>('all');

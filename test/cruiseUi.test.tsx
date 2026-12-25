@@ -16,6 +16,10 @@ import CruisesPage from '../src/app/cruises/page';
 const { getAll: getRecipies } = recipieRepository;
 
 
+jest.mock('../src/app/cookbook/CookbookProvider', () => ({
+  useCookbook: () => ({ book: { catalog: supplyCatalog, recipies: getRecipies() } })
+}));
+
 let routeId = '';
 jest.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams({ id: routeId }),

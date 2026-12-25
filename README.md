@@ -29,13 +29,13 @@ npm test             # Jest test suite
 
 **CyberOchmistrz** ("Cyber Steward") is a tool for a ship's second officer (ochmistrz) to prepare provisions for sailing cruises. Core features:
 
-1. **Cookbook** (`/recipes`) — Browse and edit existing recipes with ingredients, difficulty ratings, meal types
+1. **Cookbook** (`/cookbook`) — Import or download XLSX, restore the sample and browse recipes at `/recipes` with ingredients, difficulty ratings, meal types
 2. **Cruises** (`/cruises`) — Create cruises (name, days, crew as tagged member list), assign recipes to each day via drag-and-drop with per-recipe portion count and meal slot, add extra supplies
 3. **Shopping list generation** — Aggregate all ingredients from assigned recipes (scaled by each recipe's `crewCount`) + additional supplies into a categorized shopping list with CSV export
 4. **Diet coverage check** — Per (day, mealSlot) max-flow analysis reports whether each meal feeds every crew member given their diet (omnivore / vegetarian / vegan) and per-member ingredient exclusions
 5. **Supplies catalog** (`/supplies`) — Browse ingredients/supplies used in recipes
 
-Add catalog entries directly to `src/data/recipies.json` and `src/data/supplies.json`. Cruises persisted in `localStorage`. Deployed as static site to GitHub Pages with PWA support.
+Edit products and recipes in Excel. Copy the recipe template for new recipes and reimport the file. Cruises persisted in `localStorage`. Deployed as static site to GitHub Pages with PWA support.
 
 ## Intended Usage and Platform Requirements
 
@@ -63,7 +63,7 @@ CyberOchmistrz/
 │   └── model-testing.test.mjs # CLI lifecycle and reproducer integration tests
 ├── src/
 │   ├── app/                   # Next.js App Router (routes, layouts, pages)
-│   │   ├── layout.tsx         # Root layout: nav bar with links to 3 sections
+│   │   ├── layout.tsx         # Root layout: responsive navigation
 │   │   ├── page.tsx           # Landing page with hero + links
 │   │   ├── [...legacyPath]/  # Static redirects for bookmarks using the original Polish URLs
 │   │   ├── cruises/           # Cruise list, detail, provider, and layout
@@ -73,7 +73,7 @@ CyberOchmistrz/
 │   │   │   ├── mealPlan/      # Meal planning and assigned recipe editing
 │   │   │   └── supplies/      # Additional supplies and shopping list
 │   │   ├── recipes/           # Recipe list and details
-│   │   │   └── edit/          # Catalog recipe editor
+│   │   ├── cookbook/          # CookbookProvider and XLSX management page
 │   │   └── supplies/          # Supply catalog page and view
 │   ├── components/            # Shared UI controls
 │   │   ├── AGENTS.md          # Component conventions for AI agents
@@ -117,6 +117,7 @@ CyberOchmistrz/
 │   │   └── tsconfig.json      # Compile standalone targets without Next.js
 │   ├── modelProperties.test.ts # Deterministic properties shared with mutation testing
 │   ├── cookbookExcel.test.ts # Excel workbook tests
+│   ├── cookbookUi.test.tsx   # Initialization and replacement safety
 │   ├── cookbook.test.ts      # Cookbook edits and persistence
 │   ├── cruiseIntentions.test.ts  # Immutable cruise operations
 │   ├── cruiseRestoration.test.ts # Serialized cruise restoration
@@ -246,7 +247,7 @@ mutation sandboxes are ignored by Git.
 
 No state library (Redux, Zustand, etc.). Pattern:
 
-- **Static data:** Recipe and supply repositories read bundled JSON and return data synchronously. Recipes are immutable domain objects. Supply queries share an owned, immutable catalog and read-only views.
+- **Cookbook:** `CookbookProvider` restores versioned JSON from localStorage. Only a missing book triggers installation of the sample XLSX. Existing cruises lacking products use the sample for migration before the provider exposes the book. ExcelJS loads on demand. A confirmed replacement publishes the validated book after storage succeeds. Export recreates standard formatting.
 - **Persistent data:** `cruiseRepository` exposes asynchronous queries and writes. It uses `localStorage` in the browser and restores immutable `Cruise` instances before returning them.
 - **Restoration:** file imports and stored data are parsed as `unknown` and validated by `restoreCruise` in the cruise repository before use or persistence. Existing cruise IDs and recipe snapshots are preserved; new cruise IDs are UUIDs.
 - **Cruise state:** `Cruise` owns details and installs edits to `MealPlan`, `CruiseSupplies`, and `Crew`. Child operations return their own immutable values. Effective edits share untouched branches, and no-op edits return the original cruise. Forms apply drafts on save. Assignments expose immutable recipe snapshots and use identity handles for edits, moves, and removal. Cruise JSON can include a local products array. Migration resolves missing IDs before writing the entire cruise list in one operation. `shoppingList.aggregate(cruise.catalog)` uses local products, as do dietary checks and Markdown exports. Grouped variants use instructions from the largest assignment. The cruise provider applies changes in order and publishes each changed instance after a successful save.
@@ -257,9 +258,8 @@ No state library (Redux, Zustand, etc.). Pattern:
 ## Known Issues and Tech Debt
 
 1. **localStorage only** — No sync between devices, no backend
-2. **No online recipe/supply editing** — The existing recipe editor exports JSON for manual file updates
-3. **No individual day add/remove** — Cruise duration can be changed; shortening warns when it removes recipes
-4. **Typo in codebase** — "recipie" used consistently instead of "recipe" (in filenames, types, variables) — intentional per `.DotSettings` dictionary
+2. **No individual day add/remove** — Cruise duration can be changed; shortening warns when it removes recipes
+3. **Typo in codebase** — "recipie" used consistently instead of "recipe" (in filenames, types, variables) — intentional per `.DotSettings` dictionary
 
 ---
 
