@@ -1,8 +1,9 @@
+import { getCruiseCoverage } from '../src/model/cruise/mealPlan/cruiseDietCoverage';
 import { SupplyCatalog } from '../src/model/supply';
 import { Cruise } from '../src/model/cruise';
 import { MealType, Recipie } from '../src/model/recipe';
 import { cruiseRepository, restoreCruise } from '../src/data/cruiseRepository';
-import { setupCruises, clearCruises, localStorageMock, makeCrewMembers } from './cruiseTestHarness';
+import { createTestRecipe, setupCruises, clearCruises, localStorageMock, makeCrewMembers } from './cruiseTestHarness';
 
 describe('cruise restoration', () => {
   const data = () => JSON.parse(JSON.stringify(Cruise.createNew('Trip', 1, makeCrewMembers(1), [{
@@ -160,6 +161,26 @@ describe('cruise product snapshots', () => {
   beforeEach(() => setupCruises([legacy]));
 
   describe('migration', () => {
+    it('should keep shopping units and diet coverage after replacing the cookbook', async () => {
+      const egg = catalog.all[0].toData();
+      const original = new SupplyCatalog([{ ...egg, isVegetarian: true },
+        { id: 'soap', name: 'Mydło', unit: 'kostki', category: 'higiena', isIngredient: false }]);
+      const recipe = Recipie.fromData(createTestRecipe('dish', 'Jajko', [{ id: egg.id, amount: 1 }]));
+      const trip = Cruise.createNew('Trip', 1, makeCrewMembers(1, 'vegetarian'))
+        .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe, portions: 1 }))
+        .updateSupplies(items => items.add({ id: 'soap', amount: 1, isPerPerson: false, isPerDay: false }))
+        .captureSupplies(original);
+      setupCruises([trip]);
+      const changed = new SupplyCatalog([{ ...egg, unit: 'g', isVegetarian: false }]);
+      const [stored] = await cruiseRepository.getAll();
+      const reopened = stored.captureSupplies(changed);
+      const shopping = reopened.shoppingList.aggregate(reopened.catalog);
+      expect(shopping['nabiał'][0].supply.unit).toBe('sztuki');
+      expect(shopping.higiena[0].supply.name).toBe('Mydło');
+      expect(getCruiseCoverage(reopened, reopened.catalog)[0].meals[0].unfed).toHaveLength(0);
+      expect(getCruiseCoverage(reopened, changed)[0].meals[0].unfed).toHaveLength(1);
+    });
+
     it('should remap exclusions and keep the first product definition', async () => {
       cruiseRepository.migrate(catalog, () => 'egg');
       const [trip] = await cruiseRepository.getAll();
