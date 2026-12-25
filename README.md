@@ -57,7 +57,7 @@ CyberOchmistrz/
 ├── .github/workflows/         # PR checks and gh-pages deployment
 ├── .vscode/                   # Debug launch configs for Next.js
 ├── docs/                      # Domain documentation and Mermaid entity diagrams
-├── public/                    # PWA manifest, static SVGs
+├── public/                    # PWA manifest, static SVGs, sample cookbook.xlsx
 ├── scripts/
 │   ├── model-testing.mjs      # Standalone campaign CLI, supervision, reports and replay
 │   └── model-testing.test.mjs # CLI lifecycle and reproducer integration tests
@@ -81,6 +81,7 @@ CyberOchmistrz/
 │   │   ├── IngredientListEditor.tsx
 │   │   └── StarRating.tsx
 │   ├── data/                  # Repositories and static JSON catalogs
+│   │   ├── cookbookExcel.ts  # On-demand workbook export
 │   │   ├── cookbookRepository.ts # Versioned local cookbook storage
 │   │   ├── cruiseRepository.ts # Cruise storage, JSON validation and file import/export
 │   │   ├── recipieRepository.ts # Read-only recipe catalog
@@ -115,6 +116,7 @@ CyberOchmistrz/
 │   │   ├── fuzz.ts            # Jazzer.js restoration and allocation targets
 │   │   └── tsconfig.json      # Compile standalone targets without Next.js
 │   ├── modelProperties.test.ts # Deterministic properties shared with mutation testing
+│   ├── cookbookExcel.test.ts # Excel workbook tests
 │   ├── cookbook.test.ts      # Cookbook edits and persistence
 │   ├── cruiseIntentions.test.ts  # Immutable cruise operations
 │   ├── cruiseRestoration.test.ts # Serialized cruise restoration
@@ -136,6 +138,7 @@ CyberOchmistrz/
 ### Runtime dependencies
 
 - **Zod** — Cookbook data validation
+- **ExcelJS** — Loaded on demand for XLSX files
 
 - **Next.js 15.3** — React framework, App Router, static export (`output: 'export'`)
 - **React 19** — UI rendering

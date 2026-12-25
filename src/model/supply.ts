@@ -41,7 +41,7 @@ export class Supply {
   static fromData({ isVegetarian, isVegan, ...data }: SupplyData): Supply {
     return new Supply(data.isIngredient
       ? { ...data, isVegetarian: isVegetarian ?? false, isVegan: isVegan ?? false }
-      : data);
+      : { ...data, isVegetarian, isVegan });
   }
 }
 
