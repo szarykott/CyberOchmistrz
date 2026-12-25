@@ -1,4 +1,4 @@
-interface SupplyData {
+export interface SupplyData {
   readonly isVegetarian?: boolean;
   readonly isVegan?: boolean;
   readonly id: string;

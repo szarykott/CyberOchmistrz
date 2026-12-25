@@ -81,6 +81,7 @@ CyberOchmistrz/
 │   │   ├── IngredientListEditor.tsx
 │   │   └── StarRating.tsx
 │   ├── data/                  # Repositories and static JSON catalogs
+│   │   ├── cookbookRepository.ts # Versioned local cookbook storage
 │   │   ├── cruiseRepository.ts # Cruise storage, JSON validation and file import/export
 │   │   ├── recipieRepository.ts # Read-only recipe catalog
 │   │   ├── supplyRepository.ts # Loads the immutable SupplyCatalog from static JSON
@@ -98,6 +99,7 @@ CyberOchmistrz/
 │   │   │   ├── supplies.ts    # Additional supply amounts, scaling, and grouping
 │   │   │   ├── shoppingList.ts # Derived shopping list and CSV generation
 │   │   │   └── internals.ts   # Shared immutable copying and ID generation
+│   │   ├── cookbook.ts        # Immutable cookbook and reference validation
 │   │   ├── recipe.ts          # Immutable recipe, quantity scaling, and diet checks
 │   │   └── supply.ts          # Immutable Supply and catalog queries
 │   ├── types/                 # TypeScript interfaces and enums
@@ -113,6 +115,7 @@ CyberOchmistrz/
 │   │   ├── fuzz.ts            # Jazzer.js restoration and allocation targets
 │   │   └── tsconfig.json      # Compile standalone targets without Next.js
 │   ├── modelProperties.test.ts # Deterministic properties shared with mutation testing
+│   ├── cookbook.test.ts      # Cookbook edits and persistence
 │   ├── cruiseIntentions.test.ts  # Immutable cruise operations
 │   ├── cruiseRestoration.test.ts # Serialized cruise restoration
 │   ├── legacyRedirect.test.tsx # Bookmark query and fragment preservation
@@ -131,6 +134,8 @@ CyberOchmistrz/
 ## Libraries
 
 ### Runtime dependencies
+
+- **Zod** — Cookbook data validation
 
 - **Next.js 15.3** — React framework, App Router, static export (`output: 'export'`)
 - **React 19** — UI rendering
