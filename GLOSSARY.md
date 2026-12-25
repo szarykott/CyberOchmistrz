@@ -21,6 +21,9 @@ A crew member's food preference: omnivore (wszystkożerna), vegetarian (wegetari
 
 ## Recipes and meal planning
 
+**Cookbook** (Polish: książka kucharska)
+A named collection of recipes and the products they refer to. The active cookbook supplies choices for cruise planning.
+
 **Recipe** (Polish: przepis / przepisy)
 A preparation description with ingredient quantities per person, instructions, and suitable meal types.
 
@@ -44,6 +47,9 @@ The food prepared from a recipe.
 
 **Supply** (Polish: produkt / zapas)
 A catalog product with a name, unit, and category that can be provisioned for a cruise. Supplies include ingredients and non-food products.
+
+**Cruise product** (Polish: produkt rejsu)
+A product whose details are retained by a cruise from its first use in a recipe assignment, additional supplies or a crew member’s exclusions. Later cookbook changes leave these details intact.
 
 **Ingredient** (Polish: składnik / składniki)
 A supply designated for use in recipes, with vegetarian and vegan suitability information. A recipe specifies a quantity of each ingredient per person.

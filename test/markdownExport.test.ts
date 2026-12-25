@@ -1,15 +1,15 @@
-import { supplyCatalog } from '../src/data/supplyRepository';
+import { supplyCatalog } from './fixtures/supplyRepository';
 import { generateMarkdown } from '../src/utils/markdownExport';
 import { Diet, CrewMember } from '../src/model/cruise/crew';
 import { makeCrewMembers } from './cruiseTestHarness';
 import { CruiseDayRecipe, CruiseDay, Cruise } from '../src/model/cruise';
 import { Recipie, RecipieData, MealType } from '../src/model/recipe';
 
-jest.mock('../src/data/recipies.json', () => [
+jest.mock('./fixtures/recipies.json', () => [
   { id: 'catalog-base', name: 'Zupa bazowa', ingredients: [{ id: 'bread', amount: 1 }], description: '', mealType: ['obiad'], difficulty: 1, instructions: ['Krok katalogowy 1', 'Krok katalogowy 2'] },
 ]);
 
-jest.mock('../src/data/supplies.json', () => [
+jest.mock('./fixtures/supplies.json', () => [
   { id: 'egg', name: 'Jajko', unit: 'sztuki', isIngredient: true, category: 'nabiał', isVegetarian: true, isVegan: false },
   { id: 'meat', name: 'Wołowina', unit: 'gramy', isIngredient: true, category: 'mięso', isVegetarian: false, isVegan: false },
   { id: 'bread', name: 'Chleb', unit: 'sztuki', isIngredient: true, category: 'pieczywo', isVegetarian: true, isVegan: true },

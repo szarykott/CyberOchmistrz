@@ -1,5 +1,5 @@
 import { restoreCruise } from '../../src/data/cruiseRepository';
-import { supplyCatalog } from '../../src/data/supplyRepository';
+import { supplyCatalog } from '../fixtures/supplyRepository';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { Cruise, CruiseDayRecipe } from '../../src/model/cruise';

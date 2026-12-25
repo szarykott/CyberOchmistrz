@@ -1,8 +1,8 @@
-import { supplyCatalog } from '../src/data/supplyRepository';
+import { supplyCatalog } from './fixtures/supplyRepository';
 import { Cruise, CruiseSupply } from '../src/model/cruise';
 import { makeCrewMembers } from './cruiseTestHarness';
 
-jest.mock('../src/data/supplies.json', () => [
+jest.mock('./fixtures/supplies.json', () => [
   { id: 'woda_butelkowana', name: 'Woda butelkowana', unit: 'litry', category: 'napoje', isIngredient: false },
   { id: 'herbata', name: 'Herbata czarna', unit: 'torebka', category: 'napoje', isIngredient: false },
   { id: 'kawa', name: 'Kawa', unit: 'gramy', category: 'napoje', isIngredient: false },

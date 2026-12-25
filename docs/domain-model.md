@@ -13,6 +13,7 @@ erDiagram
     CruiseDay ||--o{ RecipeAssignment : contains
     RecipeAssignment ||--|| RecipeSnapshot : owns
     CatalogRecipe o|..o{ RecipeAssignment : "identified by originalRecipeId"
+    Cruise ||--o{ Supply : retains
     CrewMember }o..o{ Supply : excludes
 
     Cruise {
@@ -56,7 +57,7 @@ erDiagram
 - A meal slot is identified by a day and a meal type. It is represented by `RecipeAssignment.mealSlot`, not a separate object. Multiple assignments can share the same slot. Meal types are `śniadanie`, `obiad`, `kolacja`, and `przekąska`.
 - `crewCount` means portions for that assignment, not the number of people in the cruise's crew.
 
-The cruise owns its name, start date, ID, and timestamps. `MealPlan` and `CruiseSupplies` return local edits that the cruise installs through `updateMealPlan` and `updateSupplies`. `Crew` edits target stable member IDs. Forms apply the crew draft through `replaceCrew` on save, which persists any repaired legacy member IDs. Cruise duration comes from the meal plan. Shortening a cruise removes the old days and their assignments together. The cruise emits the existing JSON shape through `toJSON`. [Cruise](../src/model/cruise/index.ts), [crew](../src/model/cruise/crew.ts), [meal plan](../src/model/cruise/mealPlan/index.ts), [supplies](../src/model/cruise/supplies.ts), [restoration](../src/data/cruiseRepository.ts), [diet coverage](../src/model/cruise/mealPlan/cruiseDietCoverage.ts).
+The cruise owns its name, start date, ID, and timestamps. `MealPlan` and `CruiseSupplies` return local edits that the cruise installs through `updateMealPlan` and `updateSupplies`. `Crew` edits target stable member IDs. Forms apply the crew draft through `replaceCrew` on save, which persists any repaired legacy member IDs. Cruise duration comes from the meal plan. Shortening a cruise removes the old days and their assignments together. The cruise serializes its local product definitions in `products` alongside recipe snapshots. [Cruise](../src/model/cruise/index.ts), [crew](../src/model/cruise/crew.ts), [meal plan](../src/model/cruise/mealPlan/index.ts), [supplies](../src/model/cruise/supplies.ts), [restoration](../src/data/cruiseRepository.ts), [diet coverage](../src/model/cruise/mealPlan/cruiseDietCoverage.ts).
 
 ## Recipes, ingredients, and catalog supplies
 
@@ -64,6 +65,8 @@ The cruise owns its name, start date, ID, and timestamps. `MealPlan` and `Cruise
 erDiagram
     Recipe ||--|{ IngredientQuantity : contains
     Ingredient ||..o{ IngredientQuantity : "referenced by id"
+    Cookbook ||--o{ Supply : contains
+    Cookbook ||--o{ Recipe : contains
     Supply ||--o| Ingredient : "specialized as"
 
     Recipe {
@@ -138,7 +141,7 @@ erDiagram
 - Amount sources preserve the explanation of each contribution: recipe sources include recipe name, day number, and portion count; additional supply sources include scaling flags. They do not store references to assignment objects.
 - Missing supply IDs produce placeholder supplies in the shopping list rather than dropping the contribution.
 
-Use `cruise.supplies` to update or query additional supplies. Use `cruise.shoppingList.aggregate(supplyCatalog)` to calculate the shopping list from the current meal plan, crew size, and additional supplies. [Additional supplies](../src/model/cruise/supplies.ts), [shopping list](../src/model/cruise/shoppingList.ts).
+Use `cruise.supplies` to update or query additional supplies. Use `cruise.shoppingList.aggregate(cruise.catalog)` to calculate the shopping list from the current meal plan, crew size, and additional supplies. [Additional supplies](../src/model/cruise/supplies.ts), [shopping list](../src/model/cruise/shoppingList.ts).
 
 ## Mapping discussion terms to code
 
@@ -148,6 +151,7 @@ Use `cruise.supplies` to update or query additional supplies. Use `cruise.shoppi
 | Cruise day | `CruiseDay` |
 | Crew member | `CrewMember` |
 | Recipe assignment | `CruiseDayRecipe` |
+| Cookbook / cruise product | `Cookbook` / `Cruise.catalog` entry |
 | Catalog recipe / recipe snapshot | `Recipie` / `CruiseDayRecipe.recipeData` of type `RecipieData` |
 | Ingredient quantity | `IngredientAmount` |
 | Supply / ingredient | `Supply` / `Ingredient extends Supply` |

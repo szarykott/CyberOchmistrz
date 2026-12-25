@@ -1,4 +1,4 @@
-import { supplyCatalog } from '../src/data/supplyRepository';
+import { supplyCatalog } from './fixtures/supplyRepository';
 import { Supply } from '../src/model/supply';
 import { groupSuppliesByCategory, type CategoryGroup } from '../src/model/cruise/supplies';
 

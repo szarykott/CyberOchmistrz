@@ -1,8 +1,8 @@
 import { Workbook } from 'exceljs';
 import { Cookbook } from '../src/model/cookbook';
 import { exportCookbook, importCookbook } from '../src/data/cookbookExcel';
-import supplies from '../src/data/supplies.json';
-import recipies from '../src/data/recipies.json';
+import supplies from './fixtures/supplies.json';
+import recipies from './fixtures/recipies.json';
 
 describe('cookbook Excel', () => {
   const book = new Cookbook({ version: 1, name: 'CyberOchmistrz', author: '', supplies, recipies });

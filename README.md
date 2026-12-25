@@ -80,14 +80,10 @@ CyberOchmistrz/
 │   │   ├── IngredientAmountEditor.tsx
 │   │   ├── IngredientListEditor.tsx
 │   │   └── StarRating.tsx
-│   ├── data/                  # Repositories and static JSON catalogs
+│   ├── data/                  # Browser persistence and workbook exchange
 │   │   ├── cookbookExcel.ts  # On-demand XLSX import, validation and export
 │   │   ├── cookbookRepository.ts # Versioned local cookbook storage
-│   │   ├── cruiseRepository.ts # Cruise storage, JSON validation and file import/export
-│   │   ├── recipieRepository.ts # Read-only recipe catalog
-│   │   ├── supplyRepository.ts # Loads the immutable SupplyCatalog from static JSON
-│   │   ├── recipies.json      # ~20 recipes with ingredients, instructions
-│   │   └── supplies.json      # ~100 supplies with units, categories, veg flags
+│   │   └── cruiseRepository.ts # Cruise storage, JSON validation and file import/export
 │   ├── model/                 # Domain logic (no UI)
 │   │   ├── AGENTS.md          # Model layer rules for AI agents
 │   │   ├── cruise/            # Immutable cruise aggregate and domain operations
@@ -112,6 +108,9 @@ CyberOchmistrz/
 │       └── polishDeclension.ts  # Polish grammatical number for units
 ├── test/                      # Jest test suite
 │   ├── AGENTS.md              # Test conventions for AI agents
+│   ├── fixtures/              # Original migration baseline, test use only
+│   │   ├── supplies.json, recipies.json
+│   │   └── supplyRepository.ts, recipieRepository.ts
 │   ├── modelCampaign/
 │   │   ├── properties.ts      # Generators, invariants, command sequences and allocation oracle
 │   │   ├── worker.ts          # Isolated fast-check batch and seed/path replay
@@ -245,6 +244,28 @@ locally through the CLI. Generated reports, corpus, compiled targets, and
 mutation sandboxes are ignored by Git.
 
 ---
+
+## Excel workflow
+
+Open `/cookbook` to download a backup, import a file, restore the sample, append a second book or combine two files for download. Edit the yellow cells in Excel. The product sheet reserves 100 additional validated rows. Copy the template for new recipes, fill in all four meal flags and keep the hidden technical cells intact. Renaming a product may require selecting a replacement for its old name during import. Each selection applies to every occurrence of that name. Import reports the first invalid field. Follow the sheet and cell reference, correct the workbook and try again.
+
+The merge compares products before recipes. Equal identifiers or normalized names trigger a comparison. Identical entries share a key. Other matches require a decision. Similar names with different keys are optional suggestions based on spelling, word order, single edits, a small Polish dictionary and extra words. Skipping suggestions preserves both products. Review units before selecting one definition because quantities are never converted. Keeping both versions requires distinct names. Combining two external files leaves local storage unchanged.
+
+```mermaid
+flowchart LR
+    Sample[Sample XLSX] --> Import[Validate workbook]
+    Excel[User XLSX] --> Import
+    Import --> Preview[Preview or merge]
+    Preview -->|Confirm| Cookbook
+    Cookbook <--> Storage[Browser storage]
+    Cookbook --> Export[XLSX download]
+    Preview -->|Two files| Export
+    Cookbook -->|Copy on use| Cruise[Recipe and product snapshots]
+    Cruise --> Shopping[Shopping and diet checks]
+    Sample -->|Legacy migration| Cruise
+```
+
+For manual acceptance on PC, iOS and Android, download a backup, import it, cancel once and then confirm. Reopen offline and check an existing cruise. In Microsoft Excel, follow the contents links, copy the template and check ingredient choices and unit formulas before reimporting. Custom formatting is discarded on export.
 
 ## State Management
 

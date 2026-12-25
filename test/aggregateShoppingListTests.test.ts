@@ -1,11 +1,11 @@
-import { supplyCatalog } from '../src/data/supplyRepository';
+import { supplyCatalog } from './fixtures/supplyRepository';
 import { CrewMember } from '../src/model/cruise/crew';
 import { CruiseDayRecipe, CruiseDay, CruiseSupply, Cruise } from '../src/model/cruise';
 import { Recipie, IngredientAmount, RecipieData, MealType } from '../src/model/recipe';
 import { AmountSource } from '../src/model/cruise/shoppingList';
 
 // Mock the supplies data
-jest.mock('../src/data/supplies.json', () => [
+jest.mock('./fixtures/supplies.json', () => [
   {
     id: 'jajka',
     name: 'Jajka',

@@ -1,7 +1,7 @@
 import { Cookbook } from '../src/model/cookbook';
 import { cookbookRepository } from '../src/data/cookbookRepository';
-import supplies from '../src/data/supplies.json';
-import recipies from '../src/data/recipies.json';
+import supplies from './fixtures/supplies.json';
+import recipies from './fixtures/recipies.json';
 
 describe('Cookbook', () => {
   const book = new Cookbook({ version: 1, name: 'Rejs', author: '', supplies, recipies });

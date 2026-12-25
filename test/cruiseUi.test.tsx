@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
-import { recipieRepository } from '../src/data/recipieRepository';
-import { supplyCatalog } from '../src/data/supplyRepository';
+import { recipieRepository } from './fixtures/recipieRepository';
+import { supplyCatalog } from './fixtures/supplyRepository';
 import React, { useRef, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { CruiseProvider, useCruise } from '../src/app/cruises/CruiseProvider';
