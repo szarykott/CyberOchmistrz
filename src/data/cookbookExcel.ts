@@ -1,5 +1,7 @@
 import type { Cell, Worksheet } from 'exceljs';
-import { Cookbook } from '../model/cookbook';
+import { newId } from '../model/cruise/internals';
+import { SupplyData } from '../model/supply';
+import { Cookbook, normalizeName } from '../model/cookbook';
 import { MealType, Recipie } from '../model/recipe';
 
 const contentsTitle = 'Spis treści';
@@ -142,4 +144,143 @@ export async function exportCookbook(book: Cookbook) {
   });
   writeRecipie(workbook.addWorksheet(templateTitle), book);
   return workbook.xlsx.writeBuffer();
+}
+
+function fail(cell: Cell, message: string): never {
+  throw new Error(`${cell.worksheet.name}! ${cell.address} — ${message}`);
+}
+
+function read(cell: Cell, required = false): string {
+  const value = cell.value;
+  if (value != null && typeof value !== 'string' && !(typeof value === 'object' && 'richText' in value)) {
+    fail(cell, 'Oczekiwano tekstu');
+  }
+  if (required && !cell.text.trim()) fail(cell, 'Brak wartości');
+  return cell.text;
+}
+
+function check(cell: Cell, expected: string) {
+  if (cell.text !== expected) fail(cell, 'Oczekiwano: ' + expected);
+}
+
+function flag(cell: Cell, required = true) {
+  const value = normalizeName(read(cell));
+  if (!required && !value) return undefined;
+  if (value === 'tak' || value === 'nie') return value === 'tak';
+  return fail(cell, 'Wpisz Tak lub Nie');
+}
+
+function amount(cell: Cell) {
+  const value = cell.value;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) fail(cell, 'Wpisz dodatnią liczbę');
+  return value;
+}
+
+function identity() {
+  const names = new Set<string>();
+  const ids = new Set<string>();
+  return (label: Cell, identifier: Cell) => {
+    const name = read(label, true);
+    const id = read(identifier) || newId();
+    if (names.has(normalizeName(name))) fail(label, 'Powtórzona nazwa');
+    if (!id.trim() || ids.has(id)) fail(identifier, 'Nieprawidłowy lub powtórzony identyfikator');
+    names.add(normalizeName(name));
+    ids.add(id);
+    return { name, id };
+  };
+}
+
+function readProducts(sheet: Worksheet) {
+  headings.forEach((value, i) => check(sheet.getCell(1, i + 1), value));
+  const result: SupplyData[] = [];
+  const identify = identity();
+  sheet.eachRow((row, i) => {
+    if (i === 1 || !headings.some((_, j) => row.getCell(j + 1).text)) return;
+    const isIngredient = flag(row.getCell('D'))!;
+    result.push({
+      ...identify(row.getCell('A'), row.getCell('I')),
+      unit: read(row.getCell('B'), true), category: read(row.getCell('C'), true),
+      isIngredient, isVegetarian: flag(row.getCell('E'), isIngredient), isVegan: flag(row.getCell('F'), isIngredient),
+      defaultAmount: row.getCell('G').text ? amount(row.getCell('G')) : undefined,
+      description: read(row.getCell('H')) || (row.getCell('J').text === 'empty' ? '' : undefined)
+    });
+  });
+  return result;
+}
+
+type Resolver = (name: string, ingredients: readonly SupplyData[]) => Promise<string>;
+
+export async function importCookbook(data: ArrayBuffer, resolveMissing?: Resolver) {
+  const { Workbook } = await import('exceljs');
+  const workbook = new Workbook();
+  try {
+    await workbook.xlsx.load(data);
+  } catch {
+    throw new Error('Nie można odczytać pliku XLSX');
+  }
+  const sheets = workbook.worksheets;
+  for (const sheet of sheets) {
+    if (!['products', 'contents', 'recipie', 'template'].includes(sheet.getCell('Z1').text)) {
+      fail(sheet.getCell('Z1'), 'Nieznany rodzaj arkusza');
+    }
+    if (sheet.getCell('AA1').value !== 1) fail(sheet.getCell('AA1'), 'Nieobsługiwana wersja książki');
+  }
+  function single(kind: string, title: string) {
+    const matches = sheets.filter(sheet => sheet.getCell('Z1').text === kind);
+    if (matches.length !== 1) throw new Error(title + '!Z1 — brak lub powtórzenie arkusza');
+    return matches[0];
+  }
+  const contents = single('contents', contentsTitle);
+  const name = read(contents.getCell('B1'), true);
+  const author = read(contents.getCell('B2'));
+  const supplies = readProducts(single('products', productsTitle));
+  const ingredients = supplies.filter(item => item.isIngredient);
+  const byName = new Map(ingredients.map(item => [normalizeName(item.name), item.id]));
+  const identify = identity();
+  const recipies = [];
+  for (const sheet of sheets) {
+    const kind = sheet.getCell('Z1').text;
+    if (kind === 'template' && sheet.name === templateTitle) continue;
+    if (kind !== 'recipie' && kind !== 'template') continue;
+    const entry = identify(sheet.getCell('A1'), sheet.getCell('Z3'));
+    fields.forEach((label, i) => check(sheet.getCell(i + 2, 1), label));
+    const difficulty = amount(sheet.getCell('B4'));
+    if (!Number.isInteger(difficulty) || difficulty > 5) fail(sheet.getCell('B4'), 'Trudność od 1 do 5');
+    const order = sheet.getCell('Z4').text.split(',');
+    const mealType = meals.filter((_, i) => flag(sheet.getCell(i + 5, 2)))
+      .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    if (!mealType.length) fail(sheet.getCell('B5'), 'Wybierz przynajmniej jeden posiłek');
+    check(sheet.getCell('A10'), 'Składniki na jedną porcję');
+    check(sheet.getCell('B10'), 'Ilość');
+    const amounts = [];
+    const instructions = [];
+    let steps = 0;
+    for (let row = 11; row <= sheet.rowCount; row++) {
+      const first = sheet.getCell(row, 1);
+      const second = sheet.getCell(row, 2);
+      if (steps) {
+        if (second.text) instructions.push(read(second, true));
+      } else if (first.text === 'Krok' && second.text === 'Przygotowanie') {
+        steps = row;
+      } else if (first.text || second.text) {
+        const label = read(first, true);
+        const key = normalizeName(label);
+        let id = byName.get(key);
+        if (!id && resolveMissing) {
+          id = await resolveMissing(label, ingredients);
+          if (!ingredients.some(item => item.id === id)) fail(first, 'Nieprawidłowy zamiennik');
+          byName.set(key, id);
+        }
+        if (!id) fail(first, 'Nieznany składnik: ' + label);
+        amounts.push({ id, amount: amount(second) });
+      }
+    }
+    if (!amounts.length) fail(sheet.getCell('A11'), 'Brak składników');
+    if (!steps || !instructions.length) fail(sheet.getCell(steps + 1, 2), 'Brak przygotowania');
+    const modified = read(sheet.getCell('B3'));
+    recipies.push({ ...entry, difficulty, mealType, ingredients: amounts, instructions,
+      description: read(sheet.getCell('B9')), developedBy: read(sheet.getCell('B2')) || undefined,
+      modifiedBy: modified ? modified.split(/\r?\n/).filter(person => person.trim()) : undefined });
+  }
+  return new Cookbook({ version: 1, name, author, supplies, recipies });
 }

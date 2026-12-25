@@ -81,7 +81,7 @@ CyberOchmistrz/
 │   │   ├── IngredientListEditor.tsx
 │   │   └── StarRating.tsx
 │   ├── data/                  # Repositories and static JSON catalogs
-│   │   ├── cookbookExcel.ts  # On-demand workbook export
+│   │   ├── cookbookExcel.ts  # On-demand XLSX import, validation and export
 │   │   ├── cookbookRepository.ts # Versioned local cookbook storage
 │   │   ├── cruiseRepository.ts # Cruise storage, JSON validation and file import/export
 │   │   ├── recipieRepository.ts # Read-only recipe catalog
