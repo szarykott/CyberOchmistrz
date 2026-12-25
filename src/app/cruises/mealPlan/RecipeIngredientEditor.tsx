@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { supplyCatalog } from '../../../data/supplyRepository';
+import { useAvailableSupplies } from '../CruiseProvider';
 import IngredientListEditor from '@/components/IngredientListEditor';
 import { Recipie } from '@/model/recipe';
 
@@ -19,6 +19,7 @@ export default function RecipeIngredientEditor({
   onSave,
   onClose
 }: RecipeIngredientEditorProps) {
+  const supplyCatalog = useAvailableSupplies();
   const allIngredients = supplyCatalog.ingredients;
 
   const [draftName, setDraftName] = useState(recipe.name);

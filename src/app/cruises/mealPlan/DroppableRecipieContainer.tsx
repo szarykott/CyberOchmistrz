@@ -5,7 +5,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import DraggableRecipeItem from './DraggableRecipeItem';
 import { getMealCoverage, MealCoverage } from '../../../model/cruise/mealPlan/cruiseDietCoverage';
 import { Diet, DIET_REGISTRY, CrewMember } from '../../../model/cruise/crew';
-import { supplyCatalog } from '../../../data/supplyRepository';
+import { useCruise } from '../CruiseProvider';
 import { declineUnit } from '../../../utils/polishDeclension';
 import { CruiseDayRecipe, RecipeAssignment } from '@/model/cruise';
 import { MealType } from '@/model/recipe';
@@ -93,6 +93,7 @@ function SlotSection({
   onRemoveRecipe,
   onCrewCountChange,
 }: SlotSectionProps) {
+  const supplyCatalog = useCruise().cruise.catalog;
   const { setNodeRef, isOver } = useDroppable({
     id: `day-slot-${dayNumber}-${slot}`,
     data: {
@@ -177,6 +178,7 @@ interface CoverageDisplayProps {
 }
 
 function CoverageDisplay({ coverage, isSlotEmpty }: CoverageDisplayProps) {
+  const supplyCatalog = useCruise().cruise.catalog;
   const { unfed, totalPortions, totalNeeded, surplus, forbiddenIngredientCounts } = coverage;
   const hasUnfed = unfed.length > 0;
 

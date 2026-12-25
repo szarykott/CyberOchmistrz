@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { cruiseRepository } from '../../../data/cruiseRepository';
 import { useRouter } from 'next/navigation';
 import { DIET_REGISTRY, CrewMember } from '../../../model/cruise/crew';
-import { supplyCatalog } from '../../../data/supplyRepository';
+import type { SupplyCatalog } from '@/model/supply';
 import { useCruise } from '@/app/cruises/CruiseProvider';
 
 export default function CruiseInfoTab() {
@@ -95,7 +95,7 @@ export default function CruiseInfoTab() {
                 <ul className="mt-1 pl-2 space-y-0.5">
                   {cruise.crew.members.map((m, i) => (
                     <li key={m.id || i} className="text-sm text-muted">
-                      {describeMember(m)}
+                      {describeMember(m, cruise.catalog)}
                     </li>
                   ))}
                 </ul>
@@ -121,7 +121,7 @@ export default function CruiseInfoTab() {
   );
 }
 
-function describeMember(member: CrewMember): string {
+function describeMember(member: CrewMember, supplyCatalog: SupplyCatalog): string {
   const name = member.name?.trim() ?? '';
   const dietLabel = `Dieta ${DIET_REGISTRY[member.diet].labelLong}`;
 

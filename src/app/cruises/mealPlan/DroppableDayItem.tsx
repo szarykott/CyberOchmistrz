@@ -1,6 +1,6 @@
 'use client';
 
-import { supplyCatalog } from '../../../data/supplyRepository';
+import { useCruise } from '../CruiseProvider';
 
 import { useDroppable } from '@dnd-kit/core';
 import { getMealCoverage, MealCoverage } from '../../../model/cruise/mealPlan/cruiseDietCoverage';
@@ -33,6 +33,7 @@ export default function DroppableDayItem({
   onClick,
   startDate,
 }: DroppableDayItemProps) {
+  const supplyCatalog = useCruise().cruise.catalog;
   const { setNodeRef } = useDroppable({
     id: `day-list-${dayNumber}`,
     data: {

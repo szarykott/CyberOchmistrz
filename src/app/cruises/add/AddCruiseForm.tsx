@@ -1,5 +1,6 @@
 'use client';
 
+import { supplyCatalog } from '../../../data/supplyRepository';
 import { useState } from 'react';
 import { cruiseRepository } from '../../../data/cruiseRepository';
 import { useRouter } from 'next/navigation';
@@ -95,7 +96,7 @@ export default function AddCruiseForm() {
     setIsSaving(true);
     setSaveError('');
     try {
-      await cruiseRepository.save(newCruise);
+      await cruiseRepository.save(newCruise.captureSupplies(supplyCatalog));
       router.push('/cruises');
     } catch {
       setSaveError('Nie udało się zapisać rejsu');

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { DIET_REGISTRY, type Crew, type CrewMember, type Diet } from '../../../model/cruise/crew';
-import { supplyCatalog } from '../../../data/supplyRepository';
+import { useAvailableSupplies } from '../CruiseProvider';
 
 interface CrewEditorProps {
   crew: Crew;
@@ -136,6 +136,7 @@ interface MemberExclusionsEditorProps {
 }
 
 function MemberExclusionsEditor({ member, onExclusionsChange }: MemberExclusionsEditorProps) {
+  const supplyCatalog = useAvailableSupplies();
   const [filter, setFilter] = useState('');
   const hasExclusions = member.excludedSupplies !== undefined;
   const excluded = member.excludedSupplies ?? [];

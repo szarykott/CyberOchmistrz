@@ -1,5 +1,6 @@
 'use client';
 
+import { supplyCatalog } from '@/data/supplyRepository';
 import { useState, useEffect, useRef } from 'react';
 import { cruiseRepository } from '../../data/cruiseRepository';
 import Link from 'next/link';
@@ -38,7 +39,11 @@ export default function CruiseList() {
     e.target.value = '';
     setIsImporting(true);
     try {
-      const cruise = await cruiseRepository.importFromFile(file);
+      const imported = await cruiseRepository.importFromFile(file);
+      const cruise = imported.captureSupplies(supplyCatalog, id => {
+        const name = window.prompt('Brakuje produktu ' + id + '. Podaj nazwę zamiennika:');
+        return supplyCatalog.ingredients.find(item => item.name === name)?.id ?? '';
+      });
       const existing = await cruiseRepository.getById(cruise.id);
       if (existing) {
         const confirmed = window.confirm('Rejs o tej nazwie już istnieje. Nadpisać?');

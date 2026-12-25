@@ -33,7 +33,7 @@ const makeDayRecipe = (recipe: RecipieData, crewCount: number, mealSlot: MealTyp
 });
 
 const makeCruise = (crewMembers: CrewMember[], days: CruiseDay[], startDate?: string): Cruise =>
-  Cruise.createNew('Test', days.length, crewMembers, days, undefined, startDate);
+  Cruise.createNew('Test', days.length, crewMembers, days, undefined, startDate).captureSupplies(supplyCatalog);
 
 const EMPTY_DAY_1 = [
   '# Dzień 1',
@@ -200,12 +200,12 @@ describe('generateMarkdown', () => {
   });
 
   // 13
-  it('two versions same slot same originalRecipeId — grouped, instructions from catalog, note shown', () => {
+  it('two versions same slot same originalRecipeId — grouped, instructions from largest variant, note shown', () => {
     // v1: bigger crew (5), v2: smaller crew (3) — both share 'catalog-base'
     // Both have 'egg' (common), v1 also has 'meat' (variant-specific), v2 also has 'bread' (variant-specific)
     const v1: CruiseDayRecipe = {
       originalRecipeId: 'catalog-base',
-      recipe: Recipie.fromData(makeRecipe('v1', 'Zupa z mięsem', ['meat', 'egg'], ['Krok v1 — powinien być zignorowany'])),
+      recipe: Recipie.fromData(makeRecipe('v1', 'Zupa z mięsem', ['meat', 'egg'], ['Krok v1'])),
       crewCount: 5,
       mealSlot: MealType.DINNER,
     };
@@ -235,11 +235,10 @@ describe('generateMarkdown', () => {
     const commonSectionStart = result.indexOf('Wspólne składniki:');
     expect(result.substring(result.indexOf('Składniki specyficzne dla wariantu (Zupa zwykła'), commonSectionStart)).not.toContain('Jajko');
     expect(result).toContain('Zmodyfikowana wersja przepisu wymaga od kuka okrętowego inwencji twórczej podczas gotowania!');
-    // Instructions appear exactly once, from catalog
+    // Instructions appear exactly once, from the largest variant
     expect(result.match(/Sposób przygotowania:/g)?.length).toBe(1);
-    expect(result).toContain('1. Krok katalogowy 1');
-    expect(result).toContain('2. Krok katalogowy 2');
-    expect(result).not.toContain('Krok v1');
+    expect(result).toContain('1. Krok v1');
+    expect(result).not.toContain('Krok katalogowy');
     expect(result).not.toContain('Krok v2');
   });
 

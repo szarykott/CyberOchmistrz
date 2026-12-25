@@ -1,6 +1,5 @@
-import { supplyCatalog } from '../data/supplyRepository';
+import type { SupplyCatalog } from '../model/supply';
 import { declineUnit } from './polishDeclension';
-import { recipieRepository } from '../data/recipieRepository';
 import { CruiseDayRecipe, Cruise } from '../model/cruise';
 import { MealType } from '../model/recipe';
 
@@ -20,7 +19,7 @@ function formatDayHeader(startDate: string | undefined, dayNumber: number): stri
   return `# ${POLISH_WEEKDAYS[date.getDay()]}, ${date.getDate()} ${POLISH_MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
 
-function formatIngredient(id: string, totalAmount: number): string {
+function formatIngredient(supplyCatalog: SupplyCatalog, id: string, totalAmount: number): string {
   const supply = supplyCatalog.getById(id);
   if (supply) {
     return `- ${totalAmount} ${declineUnit(supply.unit, totalAmount)} ${supply.name}`;
@@ -28,14 +27,14 @@ function formatIngredient(id: string, totalAmount: number): string {
   return `- ${totalAmount} ${id}`;
 }
 
-function generateSingleRecipeLines(group: CruiseDayRecipe[]): string[] {
+function generateSingleRecipeLines(group: CruiseDayRecipe[], supplyCatalog: SupplyCatalog): string[] {
   const recipe = group[0];
   const lines: string[] = [];
   lines.push(`### ${recipe.recipe.name}.`);
   lines.push("");
   lines.push("Składniki:");
   for (const ing of recipe.recipe.ingredientsForPortions(recipe.crewCount)) {
-    lines.push(formatIngredient(ing.id, ing.totalAmount));
+    lines.push(formatIngredient(supplyCatalog, ing.id, ing.totalAmount));
   }
   lines.push("");
   lines.push("Sposób przygotowania:");
@@ -45,7 +44,7 @@ function generateSingleRecipeLines(group: CruiseDayRecipe[]): string[] {
   return lines;
 }
 
-function generateVariantRecipeLines(group: CruiseDayRecipe[], key: string): string[] {
+function generateVariantRecipeLines(group: CruiseDayRecipe[], supplyCatalog: SupplyCatalog): string[] {
   const lines: string[] = [];
   const sortedGroup = [...group].sort((a, b) => b.crewCount - a.crewCount);
   const scaledIngredients = sortedGroup.map(recipe =>
@@ -74,7 +73,7 @@ function generateVariantRecipeLines(group: CruiseDayRecipe[], key: string): stri
       lines.push("- Ten wariant przepisu korzysta tylko ze wspólnych składników");
     } else {
       for (const ing of distinctIngs) {
-        lines.push(formatIngredient(ing.id, ing.totalAmount));
+        lines.push(formatIngredient(supplyCatalog, ing.id, ing.totalAmount));
       }
     }
     lines.push("");
@@ -85,15 +84,14 @@ function generateVariantRecipeLines(group: CruiseDayRecipe[], key: string): stri
     const totalAmount = scaledIngredients.reduce((sum, ingredients) => {
       return sum + (ingredients.find(ingredient => ingredient.id === id)?.totalAmount ?? 0);
     }, 0);
-    lines.push(formatIngredient(id, totalAmount));
+    lines.push(formatIngredient(supplyCatalog, id, totalAmount));
   }
   lines.push("");
 
   lines.push("Zmodyfikowana wersja przepisu wymaga od kuka okrętowego inwencji twórczej podczas gotowania!");
   lines.push("");
 
-  const catalogRecipe = recipieRepository.getById(key);
-  const instructions = catalogRecipe ? catalogRecipe.instructions : sortedGroup[0].recipe.instructions;
+  const instructions = sortedGroup[0].recipe.instructions;
   lines.push("Sposób przygotowania:");
   instructions.forEach((step, i) => {
     lines.push(`${i + 1}. ${step}`);
@@ -133,8 +131,8 @@ export function generateMarkdown(cruise: Cruise): string {
       for (const key of groupOrder) {
         const group = groups.get(key)!;
         const lines = group.length === 1
-          ? generateSingleRecipeLines(group)
-          : generateVariantRecipeLines(group, key);
+          ? generateSingleRecipeLines(group, cruise.catalog)
+          : generateVariantRecipeLines(group, cruise.catalog);
 
         slotContent += '\n\n' + lines.join('\n');
       }

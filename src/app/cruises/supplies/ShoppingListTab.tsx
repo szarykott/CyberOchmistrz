@@ -1,6 +1,5 @@
 'use client';
 
-import { supplyCatalog } from '../../../data/supplyRepository';
 
 import { useState, useEffect } from 'react';
 import { generateShoppingListCSV } from '../../../model/cruise/shoppingList';
@@ -14,7 +13,7 @@ export default function ShoppingListTab() {
   const { cruise } = useCruise();
 
   useEffect(() => {
-    const groupedItems = cruise.shoppingList.aggregate(supplyCatalog);
+    const groupedItems = cruise.shoppingList.aggregate(cruise.catalog);
     setAggregatedList(groupedItems);
   }, [cruise]);
 

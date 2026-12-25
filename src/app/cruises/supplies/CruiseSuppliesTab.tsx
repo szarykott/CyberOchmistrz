@@ -29,7 +29,7 @@ export default function CruiseSuppliesTab() {
 
   // Group shopping list items by category using domain function
   useEffect(() => {
-    const groupedShoppingList = cruise.supplies.groupByCategory(supplyCatalog);
+    const groupedShoppingList = cruise.supplies.groupByCategory(cruise.catalog);
     setShoppingListByCategory(groupedShoppingList);
   }, [cruise]);
 
