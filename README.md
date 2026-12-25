@@ -29,7 +29,7 @@ npm test             # Jest test suite
 
 **CyberOchmistrz** ("Cyber Steward") is a tool for a ship's second officer (ochmistrz) to prepare provisions for sailing cruises. Core features:
 
-1. **Cookbook** (`/cookbook`) — Import or download XLSX, restore the sample and browse recipes at `/recipes` with ingredients, difficulty ratings, meal types
+1. **Cookbook** (`/cookbook`) — Import, merge or download XLSX, restore the sample and browse recipes at `/recipes` with ingredients, difficulty ratings, meal types
 2. **Cruises** (`/cruises`) — Create cruises (name, days, crew as tagged member list), assign recipes to each day via drag-and-drop with per-recipe portion count and meal slot, add extra supplies
 3. **Shopping list generation** — Aggregate all ingredients from assigned recipes (scaled by each recipe's `crewCount`) + additional supplies into a categorized shopping list with CSV export
 4. **Diet coverage check** — Per (day, mealSlot) max-flow analysis reports whether each meal feeds every crew member given their diet (omnivore / vegetarian / vegan) and per-member ingredient exclusions
@@ -73,7 +73,7 @@ CyberOchmistrz/
 │   │   │   ├── mealPlan/      # Meal planning and assigned recipe editing
 │   │   │   └── supplies/      # Additional supplies and shopping list
 │   │   ├── recipes/           # Recipe list and details
-│   │   ├── cookbook/          # CookbookProvider and XLSX management page
+│   │   ├── cookbook/          # CookbookProvider, MergePanel and XLSX management page
 │   │   └── supplies/          # Supply catalog page and view
 │   ├── components/            # Shared UI controls
 │   │   ├── AGENTS.md          # Component conventions for AI agents

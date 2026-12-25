@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import MergePanel from './MergePanel';
 import { Cookbook } from '@/model/cookbook';
 import type { SupplyData } from '@/model/supply';
 import { exportCookbook, importCookbook } from '@/data/cookbookExcel';
@@ -42,6 +43,7 @@ export default function CookbookPage() {
   const [missing, setMissing] = useState<Missing>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [merging, setMerging] = useState(false);
 
   function resolveMissing(name: string, ingredients: readonly SupplyData[]) {
     return new Promise<string>((resolve, reject) => {
@@ -72,7 +74,7 @@ export default function CookbookPage() {
       <p>Edytuj książkę w Excelu. Aby dodać przepis, skopiuj arkusz „Szablon przepisu”. Po zapisaniu pliku zaimportuj go tutaj.</p>
       <button className="btn-primary" disabled={busy} onClick={() => run(() => download(book))}>Eksportuj XLSX</button>
     </section>
-    {!preview && <fieldset disabled={busy} className="space-y-4 min-w-0">
+    {!preview && !merging && <fieldset disabled={busy} className="space-y-4 min-w-0">
       <label className="block font-semibold">Importuj XLSX
         <input type="file" accept=".xlsx" className="input-field mt-2 max-w-full" onChange={event => {
           const file = event.target.files?.[0];
@@ -84,6 +86,8 @@ export default function CookbookPage() {
         Przywróć przykładową książkę
       </button>
     </fieldset>}
+    {!preview && <MergePanel run={run} download={download} busy={busy} onLock={setMerging}
+      read={async file => importCookbook(await file.arrayBuffer(), resolveMissing)} />}
     {missing && <section className="space-y-3">
       <label>Nieznany składnik „{missing.name}”. Wybierz zamiennik we wszystkich przepisach.
         <select className="input-field" defaultValue="" onChange={event => missing.resolve(event.target.value)}>

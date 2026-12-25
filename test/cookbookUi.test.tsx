@@ -4,9 +4,9 @@ import { CookbookProvider } from '../src/app/cookbook/CookbookProvider';
 import CookbookPage from '../src/app/cookbook/page';
 import { Cookbook } from '../src/model/cookbook';
 import { cookbookRepository } from '../src/data/cookbookRepository';
-import { importCookbook } from '../src/data/cookbookExcel';
+import { importCookbook, exportCookbook } from '../src/data/cookbookExcel';
 
-jest.mock('../src/data/cookbookExcel', () => ({ importCookbook: jest.fn() }));
+jest.mock('../src/data/cookbookExcel', () => ({ importCookbook: jest.fn(), exportCookbook: jest.fn() }));
 
 describe('cookbook UI', () => {
   const page = <CookbookProvider><CookbookPage /></CookbookProvider>;
@@ -50,6 +50,28 @@ describe('cookbook UI', () => {
       fireEvent.click(await screen.findByText('Zastąp aktywną książkę'));
       expect((await screen.findByRole('alert')).textContent).toContain('quota');
       expect(cookbookRepository.load()?.name).toBe('Pierwsza');
+    });
+  });
+
+  describe('merge', () => {
+    it('should download the merged files without replacing the active book', async () => {
+      cookbookRepository.save(Cookbook.empty('Aktywna'));
+      render(page);
+      fireEvent.change(await screen.findByLabelText('Tryb scalania'), { target: { value: 'files' } });
+      const file = { arrayBuffer: async () => new ArrayBuffer(0) };
+      for (const label of ['Pierwszy plik', 'Dołączany plik']) {
+        fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
+      }
+      fireEvent.click(screen.getByText('Porównaj książki'));
+      fireEvent.change(await screen.findByLabelText('Nazwa wyniku'), { target: { value: 'Wynik' } });
+      URL.createObjectURL = jest.fn(() => 'blob:test');
+      URL.revokeObjectURL = jest.fn();
+      const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      fireEvent.click(screen.getByText('Pobierz wynik XLSX'));
+      await screen.findByText('Porównaj książki');
+      expect(click).toHaveBeenCalled();
+      expect(jest.mocked(exportCookbook).mock.calls[0][0].name).toBe('Wynik');
+      expect(cookbookRepository.load()?.name).toBe('Aktywna');
     });
   });
 });
