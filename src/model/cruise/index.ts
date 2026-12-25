@@ -1,3 +1,4 @@
+import { SupplyCatalog, type SupplyData } from '../supply';
 import { Crew, type CrewMember } from "./crew";
 import { newId } from "./internals";
 import { MealPlan, type CruiseDayData, type CruiseDay } from "./mealPlan";
@@ -16,10 +17,13 @@ export interface CruiseData {
   readonly crewMembers: readonly CrewMember[];
   readonly days: readonly CruiseDayData[];
   readonly additionalSupplies?: readonly CruiseSupply[];
+  readonly products?: readonly SupplyData[];
   readonly startDate?: string;
 }
 
 type CruiseChanges = Partial<Pick<Cruise, 'name' | 'startDate' | 'crew' | 'mealPlan' | 'supplies'>>;
+
+const emptyCatalog = new SupplyCatalog([]);
 
 export class Cruise {
   public readonly shoppingList: ShoppingList;
@@ -33,6 +37,7 @@ export class Cruise {
     public readonly mealPlan: MealPlan,
     public readonly supplies: CruiseSupplies,
     public readonly startDate?: string, // YYYY-MM-DD format
+    public readonly catalog = emptyCatalog,
   ) {
     this.shoppingList = new ShoppingList(mealPlan, crew, supplies);
     Object.freeze(this);
@@ -71,6 +76,7 @@ export class Cruise {
       MealPlan.fromData(data.id, data.days),
       CruiseSupplies.fromEntries(data.additionalSupplies ?? []),
       data.startDate,
+      data.products ? new SupplyCatalog(data.products) : emptyCatalog,
     );
   }
 
@@ -82,6 +88,7 @@ export class Cruise {
       dateModified: this.dateModified,
       crewMembers: this.crew.members,
       days: this.mealPlan.toJSON(),
+      ...(this.catalog.all.length ? { products: this.catalog.all.map(item => item.toData()) } : {}),
       additionalSupplies: this.supplies.entries,
       ...(this.startDate === undefined ? {} : { startDate: this.startDate }),
     };
@@ -114,7 +121,49 @@ export class Cruise {
       mealPlan,
       supplies,
       startDate,
+      this.catalog,
     );
+  }
+
+  productUsage() {
+    const usage = new Map<string, number>();
+    const add = (id: string) => usage.set(id, (usage.get(id) ?? 0) + 1);
+    for (const entry of this.supplies.entries) add(entry.id);
+    for (const member of this.crew.members) member.excludedSupplies?.forEach(add);
+    for (const day of this.mealPlan.days) {
+      for (const entry of day.recipes) entry.recipe.ingredients.forEach(item => add(item.id));
+    }
+    return usage;
+  }
+
+  captureSupplies(source: SupplyCatalog, resolveMissing?: (id: string) => string): Cruise {
+    const products = this.catalog.all.map(item => item.toData());
+    const replacements = new Map<string, string>();
+    for (const id of this.productUsage().keys()) {
+      if (this.catalog.getById(id)) continue;
+      const target = source.getById(id) ? id : resolveMissing?.(id);
+      const item = target && (this.catalog.getById(target) ?? source.getById(target));
+      if (!item) throw new Error('Brak produktu: ' + id);
+      if (item.id !== id) replacements.set(id, item.id);
+      if (!products.some(product => product.id === item.id)) products.push(item.toData());
+    }
+    if (!replacements.size) {
+      return products.length === this.catalog.all.length ? this : new Cruise(
+        this.id, this.name, this.dateCreated, this.dateModified, this.crew, this.mealPlan,
+        this.supplies, this.startDate, new SupplyCatalog(products));
+    }
+    const data = this.toJSON();
+    const replace = (id: string) => replacements.get(id) ?? id;
+    const remap = <T extends { id: string }>(item: T) => ({ ...item, id: replace(item.id) });
+    return Cruise.fromData({
+      ...data, products, additionalSupplies: data.additionalSupplies?.map(remap),
+      crewMembers: data.crewMembers.map(member => ({
+        ...member, excludedSupplies: member.excludedSupplies?.map(replace)
+      })),
+      days: data.days.map(day => ({ ...day, recipes: day.recipes.map(entry => ({
+        ...entry, recipeData: { ...entry.recipeData, ingredients: entry.recipeData.ingredients.map(remap) }
+      })) }))
+    });
   }
 
   public rename(name: string): Cruise {

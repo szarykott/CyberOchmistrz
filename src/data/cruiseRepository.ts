@@ -1,3 +1,5 @@
+import { supplySchema } from '../model/cookbook';
+import type { SupplyCatalog } from '../model/supply';
 import { MealType } from '../model/recipe';
 import { Cruise, type CruiseData, type CruiseDayData } from '../model/cruise';
 
@@ -39,6 +41,13 @@ function isCruiseData(value: unknown): value is CruiseData {
 
 export function restoreCruise(input: unknown): Cruise {
   if (!isCruiseData(input)) throw new Error('Nieprawidłowe dane rejsu');
+  if (input.products !== undefined) {
+    const parsed = supplySchema.array().safeParse(input.products);
+    if (!parsed.success || new Set(parsed.data.map(item => item.id)).size !== parsed.data.length) {
+      throw new Error('Nieprawidłowy katalog rejsu');
+    }
+    return Cruise.fromData({ ...input, products: parsed.data });
+  }
   return Cruise.fromData(input);
 }
 
@@ -54,6 +63,14 @@ function readCruises(): Cruise[] {
 }
 
 export const cruiseRepository = {
+  migrate(catalog: SupplyCatalog, resolveMissing: (id: string) => string) {
+    const cruises = readCruises();
+    const migrated = cruises.map(cruise => cruise.captureSupplies(catalog, resolveMissing));
+    if (migrated.some((cruise, index) => cruise !== cruises[index])) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+    }
+  },
+
   exportToFile(cruise: Cruise): void {
     const json = JSON.stringify(cruise, null, 2);
     const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });

@@ -1,7 +1,8 @@
+import { SupplyCatalog } from '../src/model/supply';
 import { Cruise } from '../src/model/cruise';
 import { MealType, Recipie } from '../src/model/recipe';
 import { cruiseRepository, restoreCruise } from '../src/data/cruiseRepository';
-import { clearCruises, localStorageMock, makeCrewMembers } from './cruiseTestHarness';
+import { setupCruises, clearCruises, localStorageMock, makeCrewMembers } from './cruiseTestHarness';
 
 describe('cruise restoration', () => {
   const data = () => JSON.parse(JSON.stringify(Cruise.createNew('Trip', 1, makeCrewMembers(1), [{
@@ -150,5 +151,27 @@ describe('cruise restoration', () => {
     await expect(cruiseRepository.getAll()).rejects.toThrow();
     expect(localStorageMock.setItem).not.toHaveBeenCalled();
     expect(localStorageMock.removeItem).not.toHaveBeenCalled();
+  });
+});
+
+describe('cruise product snapshots', () => {
+  const catalog = new SupplyCatalog([{ id: 'egg', name: 'Jajko', unit: 'sztuki', category: 'nabiał', isIngredient: true }]);
+  const legacy = Cruise.createNew('Trip', 1, [{ ...makeCrewMembers(1)[0], excludedSupplies: ['missing'] }]);
+  beforeEach(() => setupCruises([legacy]));
+
+  describe('migration', () => {
+    it('should remap exclusions and keep the first product definition', async () => {
+      cruiseRepository.migrate(catalog, () => 'egg');
+      const [trip] = await cruiseRepository.getAll();
+      expect(trip.crew.members[0].excludedSupplies).toEqual(['egg']);
+      expect(trip.rename('Test').captureSupplies(new SupplyCatalog([])).catalog.getById('egg')?.name).toBe('Jajko');
+    });
+
+    it('should preserve old data on unresolved references or storage failure', async () => {
+      expect(() => cruiseRepository.migrate(catalog, () => '')).toThrow(/Brak produktu/);
+      localStorageMock.setItem.mockImplementationOnce(() => { throw new Error('quota'); });
+      expect(() => cruiseRepository.migrate(catalog, () => 'egg')).toThrow('quota');
+      expect((await cruiseRepository.getAll())[0].toJSON()).toEqual(legacy.toJSON());
+    });
   });
 });
