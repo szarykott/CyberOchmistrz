@@ -101,6 +101,7 @@ CyberOchmistrz/
 │   │   │   ├── shoppingList.ts # Derived shopping list and CSV generation
 │   │   │   └── internals.ts   # Shared immutable copying and ID generation
 │   │   ├── cookbook.ts        # Immutable cookbook and reference validation
+│   │   ├── cookbookMerge.ts   # Conflict decisions and ingredient remapping
 │   │   ├── recipe.ts          # Immutable recipe, quantity scaling, and diet checks
 │   │   └── supply.ts          # Immutable Supply and catalog queries
 │   ├── types/                 # TypeScript interfaces and enums
@@ -119,6 +120,7 @@ CyberOchmistrz/
 │   ├── cookbookExcel.test.ts # Excel workbook tests
 │   ├── cookbookUi.test.tsx   # Initialization and replacement safety
 │   ├── cookbook.test.ts      # Cookbook edits and persistence
+│   ├── cookbookMerge.test.ts # Merge choices and referential integrity
 │   ├── cruiseIntentions.test.ts  # Immutable cruise operations
 │   ├── cruiseRestoration.test.ts # Serialized cruise restoration
 │   ├── legacyRedirect.test.tsx # Bookmark query and fragment preservation
