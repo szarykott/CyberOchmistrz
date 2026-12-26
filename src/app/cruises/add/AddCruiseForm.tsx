@@ -6,6 +6,8 @@ import { cruiseRepository } from '../../../data/cruiseRepository';
 import { useRouter } from 'next/navigation';
 import { Crew } from '../../../model/cruise/crew';
 import { Cruise } from '../../../model/cruise'
+import CruiseDates from '../forms/CruiseDates';
+import { cruiseDuration } from '../cruiseDates';
 import CrewEditor from '../forms/CrewEditor';
 
 export default function AddCruiseForm() {
@@ -15,28 +17,26 @@ export default function AddCruiseForm() {
   const [saveError, setSaveError] = useState('');
   const [formData, setFormData] = useState<{
     name: string;
-    length: number;
+    endDate: string;
     crew: Crew;
     startDate: string;
   }>(() => ({
     name: '',
-    length: 1,
+    endDate: '',
     crew: Crew.fromMembers([]),
     startDate: '',
   }));
   const [errors, setErrors] = useState({
     name: '',
-    length: '',
     crewMembers: '',
-    startDate: '',
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value, type } = e.target;
+    const { name, value } = e.target;
 
     setFormData((prev) => ({
       ...prev,
-      [name]: type === 'number' ? Number(value) : value,
+      [name]: value,
     }));
 
     if (errors[name as keyof typeof errors]) {
@@ -55,19 +55,10 @@ export default function AddCruiseForm() {
   };
 
   const validateForm = () => {
-    const newErrors = {
-      name: '',
-      length: '',
-      crewMembers: '',
-      startDate: '',
-    };
+    const newErrors = { name: '', crewMembers: '' };
 
     if (!formData.name.trim()) {
       newErrors.name = 'Nazwa rejsu jest wymagana';
-    }
-
-    if (formData.length < 1) {
-      newErrors.length = 'Długość rejsu musi być większa niż 0';
     }
 
     if (formData.crew.members.length < 1) {
@@ -81,17 +72,18 @@ export default function AddCruiseForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (isSaving || !validateForm()) {
+    const duration = cruiseDuration(formData.startDate, formData.endDate);
+    if (isSaving || !duration || !validateForm()) {
       return;
     }
 
     const newCruise = Cruise.createNew(
       formData.name,
-      formData.length,
+      duration,
       formData.crew,
       undefined,
       undefined,
-      formData.startDate || undefined,
+      formData.startDate,
     );
 
     setIsSaving(true);
@@ -128,23 +120,11 @@ export default function AddCruiseForm() {
           {errors.name && <p className="error-text">{errors.name}</p>}
         </div>
 
-        <div>
-          <label htmlFor="length" className="form-label">
-            Długość rejsu (dni)
-          </label>
-          <input
-            type="number"
-            id="length"
-            name="length"
-            min="1"
-            value={formData.length}
-            onChange={handleChange}
-            className={`input-field ${
-              errors.length ? 'input-field-error' : 'input-field-valid'
-            }`}
-          />
-          {errors.length && <p className="error-text">{errors.length}</p>}
-        </div>
+        <CruiseDates
+          startDate={formData.startDate}
+          endDate={formData.endDate}
+          onChange={handleChange}
+        />
 
         <div>
           <label className="form-label">Załoga</label>
@@ -155,23 +135,6 @@ export default function AddCruiseForm() {
           {errors.crewMembers && (
             <p className="error-text">{errors.crewMembers}</p>
           )}
-        </div>
-
-        <div>
-          <label htmlFor="startDate" className="form-label">
-            Data rozpoczęcia (opcjonalne)
-          </label>
-          <input
-            type="date"
-            id="startDate"
-            name="startDate"
-            value={formData.startDate}
-            onChange={handleChange}
-            className={`input-field ${
-              errors.startDate ? 'input-field-error' : 'input-field-valid'
-            }`}
-          />
-          {errors.startDate && <p className="error-text">{errors.startDate}</p>}
         </div>
 
         {saveError && <p role="alert" className="error-text">{saveError}</p>}

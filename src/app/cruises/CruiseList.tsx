@@ -1,6 +1,7 @@
 'use client';
 
 
+import { cruiseEnd, formatCruiseDate, formatDuration } from './cruiseDates';
 import { useState, useEffect, useRef } from 'react';
 import { cruiseRepository } from '../../data/cruiseRepository';
 import Link from 'next/link';
@@ -131,11 +132,16 @@ export default function CruiseList() {
                 </div>
                 {cruise.startDate && (
                   <div>
-                    <span className="font-medium">Rozpoczęcie:</span> {formatDate(cruise.startDate)}
+                    <span className="font-medium">Rozpoczęcie:</span> {formatCruiseDate(cruise.startDate)}
+                  </div>
+                )}
+                {cruise.startDate && (
+                  <div>
+                    <span className="font-medium">Zakończenie:</span> {formatCruiseDate(cruiseEnd(cruise.startDate, cruise.duration))}
                   </div>
                 )}
                 <div>
-                  <span className="font-medium">Długość:</span> {cruise.duration} dni
+                  <span className="font-medium">Długość:</span> {formatDuration(cruise.duration)}
                 </div>
                 <div>
                   <span className="font-medium">Załoga:</span> {cruise.crew.members.length} osób
