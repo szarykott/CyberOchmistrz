@@ -12,6 +12,7 @@ import { Cruise } from '../src/model/cruise';
 import { MealType } from '../src/model/cookbook/recipe';
 import { cruiseRepository } from '../src/data/cruiseRepository';
 import EditCruisePage from '../src/app/cruises/edit/page';
+import { cruiseDuration, cruiseEnd } from '../src/app/cruises/cruiseDates';
 import AddCruiseForm from '../src/app/cruises/add/AddCruiseForm';
 import CruisesPage from '../src/app/cruises/page';
 
@@ -274,14 +275,40 @@ describe('cruise UI', () => {
     }));
   });
 
-  it('should clear the cruise start date when the edit form is submitted', async () => {
-    const cruise = makeCruise('First').changeStartDate('2027-05-01');
+  it.each([
+    // Count both endpoints across New Year, leap day and the Polish DST changes.
+    ['2026-12-31', '2027-01-01', 2],
+    ['2028-02-28', '2028-03-01', 3],
+    ['2027-03-27', '2027-03-29', 3],
+    ['2027-10-30', '2027-11-01', 3],
+  ] as const)('counts calendar days from %s to %s', (start, end, days) => {
+    expect(cruiseDuration(start, end)).toBe(days);
+    expect(cruiseEnd(start, days)).toBe(end);
+  });
+
+  it('requires dates and confirms removal of recipes when shortening a cruise', async () => {
+    const cruise = makeCruise('First').changeStartDate('2027-05-01')
+      .updateMealPlan(plan => plan.addRecipe({ day: 2, slot: MealType.SUPPER, recipe, portions: 1 }), book);
     await cruiseRepository.save(cruise);
     routeId = cruise.id;
     render(<EditCruisePage />);
-    fireEvent.change(await screen.findByLabelText('Data rozpoczęcia (opcjonalne)'), { target: { value: '' } });
-    await act(async () => { fireEvent.click(screen.getByText('Zapisz zmiany')); });
-    expect((await cruiseRepository.getById(cruise.id))!.startDate).toBeUndefined();
+    const end = await screen.findByLabelText('Data zakończenia') as HTMLInputElement;
+    expect(end.value).toBe('2027-05-02');
+    const save = screen.getByText('Zapisz zmiany');
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    for (const value of ['', '2027-04-30']) {
+      fireEvent.change(end, { target: { value } });
+      expect(end.checkValidity()).toBe(false);
+      fireEvent.click(save);
+    }
+    expect(confirm).not.toHaveBeenCalled();
+    fireEvent.change(end, { target: { value: cruise.startDate } });
+    screen.getByText('Długość rejsu: 1 dzień');
+    fireEvent.click(save);
+    expect((await cruiseRepository.getById(cruise.id))!.mealPlan.days[1].recipes).toHaveLength(1);
+    await act(async () => { fireEvent.click(save); });
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect((await cruiseRepository.getById(cruise.id))!.duration).toBe(1);
   });
 
   it('should keep crew edits local until the cruise form is submitted', async () => {
@@ -299,6 +326,10 @@ describe('cruise UI', () => {
     await screen.findByDisplayValue('Anna');
     fireEvent.click(screen.getAllByRole('button', { name: 'Rozwiń' })[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Usuń członka załogi' }));
+    fireEvent.click(screen.getByText('Zapisz zmiany'));
+    expect((await cruiseRepository.getById(original.id))!.crew.members).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText('Data rozpoczęcia'), { target: { value: '2027-05-01' } });
+    fireEvent.change(screen.getByLabelText('Data zakończenia'), { target: { value: '2027-05-01' } });
     fireEvent.change(screen.getByDisplayValue('Beata'), { target: { value: 'Barbara' } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Zapisz zmiany' })); });
     expect((await cruiseRepository.getById(original.id))!.crew.members).toEqual([
@@ -308,11 +339,16 @@ describe('cruise UI', () => {
 
   it('should create a cruise with a member from the add form draft', async () => {
     render(<AddCruiseForm />);
+    fireEvent.change(screen.getByLabelText('Data rozpoczęcia'), { target: { value: '2027-02-13' } });
+    fireEvent.change(screen.getByLabelText('Data zakończenia'), { target: { value: '2027-02-20' } });
+    screen.getByText('Długość rejsu: 8 dni');
     fireEvent.change(screen.getByLabelText('Nazwa rejsu'), { target: { value: 'New cruise' } });
     fireEvent.click(screen.getByRole('button', { name: '+ Zaokrętuj' }));
     fireEvent.change(screen.getByDisplayValue('Załogant #1'), { target: { value: 'Anna' } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Zapisz rejs' })); });
     const [created] = await cruiseRepository.getAll();
+    // February 13 through 20 includes both dates.
+    expect(created).toMatchObject({ startDate: '2027-02-13', duration: 8 });
     expect(created.crew.members).toEqual([expect.objectContaining({ name: 'Anna', diet: 'omnivore' })]);
   });
 

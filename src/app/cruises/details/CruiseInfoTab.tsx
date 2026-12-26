@@ -1,5 +1,6 @@
 'use client';
 
+import { cruiseEnd, formatCruiseDate, formatDuration } from '../cruiseDates';
 import { useState } from 'react';
 import { cruiseRepository } from '../../../data/cruiseRepository';
 import { useRouter } from 'next/navigation';
@@ -59,12 +60,18 @@ export default function CruiseInfoTab() {
             {cruise.startDate && (
               <div className="info-detail-row">
                 <span className="info-detail-label">Data rozpoczęcia:</span>
-                <span>{formatDate(cruise.startDate)}</span>
+                <span>{formatCruiseDate(cruise.startDate)}</span>
+              </div>
+            )}
+            {cruise.startDate && (
+              <div className="info-detail-row">
+                <span className="info-detail-label">Data zakończenia:</span>
+                <span>{formatCruiseDate(cruiseEnd(cruise.startDate, cruise.duration))}</span>
               </div>
             )}
             <div className="info-detail-row">
               <span className="info-detail-label">Długość rejsu:</span>
-              <span>{cruise.duration} dni</span>
+              <span>{formatDuration(cruise.duration)}</span>
             </div>
             <div className="info-detail-row">
               <span className="info-detail-label">Załoga:</span>

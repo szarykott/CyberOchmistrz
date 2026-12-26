@@ -29,8 +29,8 @@ npm test             # Jest test suite
 
 **CyberOchmistrz** ("Cyber Steward") is a tool for a ship's second officer (ochmistrz) to prepare provisions for sailing cruises. Core features:
 
-1. **Cookbook** (`/cookbook`) — Validate and load XLSX, create templates or independent copies and browse recipes at `/recipes` with ingredients, difficulty ratings, meal types
-2. **Cruises** (`/cruises`) — Create cruises (name, days, crew as tagged member list), assign recipes to each day by tapping a recipe on a phone or dragging on desktop with per-recipe portion count and meal slot, add extra supplies
+1. **Cookbook** (`/cookbook`) — Validate and load XLSX, create templates or independent copies and browse products at `/supplies` and recipes at `/recipes` with ingredients, difficulty ratings, meal types
+2. **Cruises** (`/cruises`) — Create cruises (name, required inclusive start and end dates, crew as tagged member list), assign recipes to each day by tapping a recipe on a phone or dragging on desktop with per-recipe portion count and meal slot, add extra supplies
 3. **Shopping list generation** — Aggregate ingredients from base and variant portions + additional supplies into a categorized shopping list with CSV export
 4. **Diet coverage check** — Per (day, mealSlot) max-flow analysis reports whether each meal feeds every crew member given their diet (omnivore / vegetarian / vegan) and per-member ingredient exclusions
 5. **Supplies catalog** (`/supplies`) — Browse ingredients/supplies used in recipes
@@ -67,8 +67,9 @@ CyberOchmistrz/
 │   │   ├── page.tsx           # Landing page with hero + links
 │   │   ├── [...legacyPath]/  # Static redirects for bookmarks using the original Polish URLs
 │   │   ├── cruises/           # Cruise list, detail, provider, and layout
+│   │   │   ├── cruiseDates.ts # Calendar arithmetic and display
 │   │   │   ├── add/, edit/    # Cruise creation and editing pages and forms
-│   │   │   ├── forms/         # Crew editor shared by the cruise forms
+│   │   │   ├── forms/         # Shared crew editor and date fields
 │   │   │   ├── details/       # Cruise information tab
 │   │   │   ├── mealPlan/      # Meal planning, variant portions and cooking instructions
 │   │   │   └── supplies/      # Additional supplies and shopping list
@@ -281,7 +282,7 @@ No state library (Redux, Zustand, etc.). Pattern:
 - **Cookbook:** `CookbookProvider` restores versioned JSON from localStorage. Only a missing book triggers installation of the sample XLSX. ExcelJS loads on demand. A confirmed replacement publishes the validated book after storage succeeds.
 - **Persistent data:** `cruiseRepository` exposes asynchronous queries and writes. It uses `localStorage` in the browser and restores immutable `Cruise` instances before returning them.
 - **Restoration:** file imports and stored data are parsed as `unknown` and validated by `restoreCruise` in the cruise repository before use or persistence. Existing cruise IDs and recipe snapshots are preserved; new cruise IDs are UUIDs.
-- **Cruise state:** `Cruise` owns details and installs edits to `MealPlan`, `CruiseSupplies`, and `Crew`. Child operations return their own immutable values. Effective edits share untouched branches, and no-op edits return the original cruise. Forms apply drafts on save. Assignments expose immutable recipe snapshots and use identity handles for edits, moves, and removal. Cruise JSON can include a local products array. `shoppingList.aggregate(cruise.catalog)` uses local products, as do dietary checks and Markdown exports. Each preparation sums quantities across variants before rounding counts up. Shopping totals combine preparations and scaled additional supplies before conversion to purchase units. The cruise provider applies changes in order and publishes each changed instance after a successful save.
+- **Cruise state:** `Cruise` owns details and installs edits to `MealPlan`, `CruiseSupplies`, and `Crew`. Child operations return their own immutable values. Effective edits share untouched branches, and no-op edits return the original cruise. Forms apply drafts on save. Cruise forms derive duration from both dates and store the start date and duration. Older undated cruises remain usable and require dates when saving the details form. Assignments expose immutable recipe snapshots and use identity handles for edits, moves, and removal. Cruise JSON can include a local products array. `shoppingList.aggregate(cruise.catalog)` uses local products, as do dietary checks and Markdown exports. Each preparation sums quantities across variants before rounding counts up. Shopping totals combine preparations and scaled additional supplies before conversion to purchase units. The cruise provider applies changes in order and publishes each changed instance after a successful save.
 - **Component state:** React `useState` + `useEffect` handles local state and hydration.
 
 ---

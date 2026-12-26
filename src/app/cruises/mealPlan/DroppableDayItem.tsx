@@ -1,5 +1,6 @@
 'use client';
 
+import { cruiseDay } from '../cruiseDates';
 import { useCruise } from '../CruiseProvider';
 
 import { useDroppable } from '@dnd-kit/core';
@@ -46,10 +47,9 @@ export default function DroppableDayItem({
 
   const getDateInfo = () => {
     if (!startDate) return null;
-    const date = new Date(startDate);
-    date.setDate(date.getDate() + dayNumber - 1);
-    const day = date.getDate().toString().padStart(2, '0');
-    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const date = cruiseDay(startDate, dayNumber);
+    const day = date.getUTCDate().toString().padStart(2, '0');
+    const month = (date.getUTCMonth() + 1).toString().padStart(2, '0');
     const weekdayNames = [
       'niedziela',
       'poniedziałek',
@@ -59,7 +59,7 @@ export default function DroppableDayItem({
       'piątek',
       'sobota',
     ];
-    const weekday = weekdayNames[date.getDay()];
+    const weekday = weekdayNames[date.getUTCDay()];
     return `${day}.${month} ${weekday}`;
   };
 
