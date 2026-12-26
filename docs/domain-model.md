@@ -98,7 +98,7 @@ erDiagram
 - `mealType` describes the recipe's suitable meal types; `mealSlot` places one assignment in a day's plan.
 - Valid new recipes have at least one ingredient quantity. Ingredient IDs should resolve to ingredient supplies; missing references and older snapshots can still occur in stored data. A recipe is confirmed vegetarian or vegan only when every ingredient resolves and has the corresponding property.
 
-Source: [recipe.ts](../src/model/recipe.ts), [supply.ts](../src/model/supply.ts).
+Source: [recipe.ts](../src/model/cookbook/recipe.ts), [supply.ts](../src/model/cookbook/supply.ts).
 
 ## Additional supplies and derived shopping list
 

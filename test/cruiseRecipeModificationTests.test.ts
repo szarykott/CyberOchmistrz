@@ -1,4 +1,4 @@
-import { RecipieData, MealType } from '../src/model/recipe';
+import { RecipieData, MealType } from '../src/model/cookbook/recipe';
 import { clearCruises, createCruiseWithRecipes, createTestRecipe, makeCrewMembers } from './cruiseTestHarness';
 
 const realisticJajecznicaRecipe: RecipieData = {

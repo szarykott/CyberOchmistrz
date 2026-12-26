@@ -1,7 +1,7 @@
-import type { SupplyCatalog } from '../model/supply';
+import type { SupplyCatalog } from '../model/cookbook/supply';
 import { declineUnit } from './polishDeclension';
 import { CruiseDayRecipe, Cruise } from '../model/cruise';
-import { MealType } from '../model/recipe';
+import { MealType } from '../model/cookbook/recipe';
 
 const MEAL_SLOT_ORDER = [MealType.BREAKFAST, MealType.DINNER, MealType.SUPPER, MealType.SNACK];
 

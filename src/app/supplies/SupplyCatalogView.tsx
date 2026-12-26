@@ -2,7 +2,7 @@
 
 import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import { useState, useMemo } from 'react';
-import { isIngredient, Supply } from '@/model/supply';
+import { isIngredient, Supply } from '@/model/cookbook/supply';
 
 export default function SupplyCatalogView() {
   const { book: { catalog: supplyCatalog } } = useCookbook();

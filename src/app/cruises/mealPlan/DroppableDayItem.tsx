@@ -6,7 +6,7 @@ import { useDroppable } from '@dnd-kit/core';
 import { getMealCoverage, MealCoverage } from '../../../model/cruise/mealPlan/cruiseDietCoverage';
 import { CrewMember } from '../../../model/cruise/crew'
 import { CruiseDayRecipe } from '@/model/cruise';
-import { MealType } from '@/model/recipe';
+import { MealType } from '@/model/cookbook/recipe';
 
 const MEAL_SLOT_DOTS: { slot: MealType; label: string }[] = [
   { slot: MealType.BREAKFAST, label: 'Śniadanie' },

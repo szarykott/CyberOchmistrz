@@ -1,8 +1,8 @@
 import type { Cell, Worksheet } from 'exceljs';
 import { newId } from '../model/cruise/internals';
-import { SupplyData } from '../model/supply';
+import { SupplyData } from '../model/cookbook/supply';
 import { Cookbook, normalizeName } from '../model/cookbook';
-import { MealType, Recipie } from '../model/recipe';
+import { MealType, Recipie } from '../model/cookbook/recipe';
 
 const contentsTitle = 'Spis treści';
 const productsTitle = 'Produkty';

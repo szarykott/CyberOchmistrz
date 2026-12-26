@@ -3,7 +3,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { RecipeAssignment } from '@/model/cruise';
-import { MealType } from '@/model/recipe';
+import { MealType } from '@/model/cookbook/recipe';
 
 interface DraggableRecipeItemProps {
   assignment: RecipeAssignment;

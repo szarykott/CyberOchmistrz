@@ -1,6 +1,6 @@
 import type { Crew } from "./crew";
-import { Supply } from "../supply";
-import type { SupplyCatalog } from '../supply';
+import { Supply } from "../cookbook/supply";
+import type { SupplyCatalog } from '../cookbook/supply';
 import type { MealPlan } from "./mealPlan";
 import type { CruiseSupplies } from "./supplies";
 

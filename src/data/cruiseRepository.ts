@@ -1,6 +1,6 @@
 import { supplySchema } from '../model/cookbook';
-import type { SupplyCatalog } from '../model/supply';
-import { MealType } from '../model/recipe';
+import type { SupplyCatalog } from '../model/cookbook/supply';
+import { MealType } from '../model/cookbook/recipe';
 import { Cruise, type CruiseData, type CruiseDayData } from '../model/cruise';
 
 const STORAGE_KEY = 'cyber-ochmistrz-cruises';

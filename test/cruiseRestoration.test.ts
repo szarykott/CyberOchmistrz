@@ -1,7 +1,7 @@
 import { getCruiseCoverage } from '../src/model/cruise/mealPlan/cruiseDietCoverage';
-import { SupplyCatalog } from '../src/model/supply';
+import { SupplyCatalog } from '../src/model/cookbook/supply';
 import { Cruise } from '../src/model/cruise';
-import { MealType, Recipie } from '../src/model/recipe';
+import { MealType, Recipie } from '../src/model/cookbook/recipe';
 import { cruiseRepository, restoreCruise } from '../src/data/cruiseRepository';
 import { createTestRecipe, setupCruises, clearCruises, localStorageMock, makeCrewMembers } from './cruiseTestHarness';
 

@@ -1,4 +1,4 @@
-import { MealType } from '../src/model/recipe';
+import { MealType } from '../src/model/cookbook/recipe';
 import { createTestRecipe, createCruiseWithRecipes } from './cruiseTestHarness';
 
 describe('CruiseReorderingRecipiesTests', () => {

@@ -4,7 +4,7 @@ import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import { useState } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import StarRating from '@/components/StarRating';
-import { MealType, Recipie } from '@/model/recipe';
+import { MealType, Recipie } from '@/model/cookbook/recipe';
 
 interface RecipeListProps {
   onSelectRecipie: (recipie: Recipie) => void;

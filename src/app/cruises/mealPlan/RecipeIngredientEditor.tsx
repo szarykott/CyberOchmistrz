@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useAvailableSupplies } from '../CruiseProvider';
 import IngredientListEditor from '@/components/IngredientListEditor';
-import { Recipie } from '@/model/recipe';
+import { Recipie } from '@/model/cookbook/recipe';
 
 interface RecipeIngredientEditorProps {
   recipe: Recipie;

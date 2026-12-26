@@ -1,8 +1,8 @@
-import type { SupplyCatalog } from "../../supply";
+import type { SupplyCatalog } from "../../cookbook/supply";
 import type { CrewMember, Diet } from "../crew";
 import { CrewRecipeAllocationChecker } from "./maxFlow";
 import type { Cruise, CruiseDayRecipe } from "..";
-import { MealType, type Recipie } from "../../recipe";
+import { MealType, type Recipie } from "../../cookbook/recipe";
 
 // ---------------------------------------------------------------------------
 // Report types

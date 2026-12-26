@@ -1,5 +1,5 @@
 import { Cruise } from '@/model/cruise';
-import { Recipie, MealType } from '../src/model/recipe';
+import { Recipie, MealType } from '../src/model/cookbook/recipe';
 import { createTestRecipe, createCruiseWithRecipes, makeCrewMembers } from './cruiseTestHarness';
 
 describe('cruiseRecipeData', () => {

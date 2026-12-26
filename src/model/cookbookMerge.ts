@@ -1,7 +1,7 @@
 import { Cookbook, normalizeName } from './cookbook';
 import { newId } from './cruise/internals';
-import type { SupplyData } from './supply';
-import type { RecipieData } from './recipe';
+import type { SupplyData } from './cookbook/supply';
+import type { RecipieData } from './cookbook/recipe';
 
 type Entry = SupplyData | RecipieData;
 export type Conflict = {

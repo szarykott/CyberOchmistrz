@@ -1,5 +1,5 @@
 import { AggregatedItem, AggregatedShoppingList } from '../src/model/cruise/shoppingList';
-import { Supply } from '../src/model/supply';
+import { Supply } from '../src/model/cookbook/supply';
 import { generateShoppingListCSV } from '../src/model/cruise/shoppingList';
 
 describe('generateShoppingListCSV', () => {

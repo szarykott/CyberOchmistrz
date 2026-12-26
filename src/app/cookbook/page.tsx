@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { findCandidates } from '@/model/productMatching';
+import { findCandidates } from '@/model/cookbook/productMatching';
 import MergePanel from './MergePanel';
 import { Cookbook } from '@/model/cookbook';
-import type { SupplyData } from '@/model/supply';
+import type { SupplyData } from '@/model/cookbook/supply';
 import { exportCookbook, importCookbook } from '@/data/cookbookExcel';
 import { loadSample, useCookbook } from './CookbookProvider';
 

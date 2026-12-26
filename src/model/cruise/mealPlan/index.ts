@@ -1,4 +1,4 @@
-import { Recipie, type MealType, type RecipieData, type RecipieChanges } from '../../recipe';
+import { Recipie, type MealType, type RecipieData, type RecipieChanges } from '../../cookbook/recipe';
 import { produce, castDraft } from 'immer';
 import { newId } from '../internals';
 

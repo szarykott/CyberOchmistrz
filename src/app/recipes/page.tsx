@@ -4,7 +4,7 @@ import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import { useState, useEffect } from 'react';
 import RecipeList from './RecipeList';
 import RecipeDetail from './RecipeDetail';
-import { Recipie } from '@/model/recipe';
+import { Recipie } from '@/model/cookbook/recipe';
 
 export default function RecipesPage() {
   const [selectedDish, setSelectedDish] = useState<Recipie | null>(null);

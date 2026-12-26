@@ -2,7 +2,7 @@
 
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { Cookbook, normalizeName } from '@/model/cookbook';
-import { SupplyCatalog } from '@/model/supply';
+import { SupplyCatalog } from '@/model/cookbook/supply';
 import { Cruise } from '@/model/cruise';
 import { cookbookRepository } from '@/data/cookbookRepository';
 import { cruiseRepository } from '@/data/cruiseRepository';

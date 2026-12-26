@@ -45,7 +45,7 @@ export const getStoredCruises = (): Cruise[] => {
 };
 
 import { Cruise } from '../src/model/cruise';
-import { Recipie, IngredientAmount, RecipieData, MealType } from '../src/model/recipe';
+import { Recipie, IngredientAmount, RecipieData, MealType } from '../src/model/cookbook/recipe';
 import { Diet, CrewMember } from '../src/model/cruise/crew';
 
 export const makeCrewMembers = (count: number, diet: Diet = 'omnivore'): CrewMember[] =>

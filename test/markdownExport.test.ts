@@ -3,7 +3,7 @@ import { generateMarkdown } from '../src/utils/markdownExport';
 import { Diet, CrewMember } from '../src/model/cruise/crew';
 import { makeCrewMembers } from './cruiseTestHarness';
 import { CruiseDayRecipe, CruiseDay, Cruise } from '../src/model/cruise';
-import { Recipie, RecipieData, MealType } from '../src/model/recipe';
+import { Recipie, RecipieData, MealType } from '../src/model/cookbook/recipe';
 
 jest.mock('./fixtures/recipies.json', () => [
   { id: 'catalog-base', name: 'Zupa bazowa', ingredients: [{ id: 'bread', amount: 1 }], description: '', mealType: ['obiad'], difficulty: 1, instructions: ['Krok katalogowy 1', 'Krok katalogowy 2'] },

@@ -3,7 +3,7 @@
 import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import StarRating from '@/components/StarRating';
 import { declineUnit } from '@/utils/polishDeclension';
-import { Recipie } from '@/model/recipe';
+import { Recipie } from '@/model/cookbook/recipe';
 
 interface RecipeDetailProps {
   dish: Recipie | null;

@@ -1,5 +1,5 @@
 import { produce } from 'immer';
-import type { Supply, SupplyCatalog } from '../supply';
+import type { Supply, SupplyCatalog } from '../cookbook/supply';
 import { owned } from './internals';
 
 export interface CategoryGroup {

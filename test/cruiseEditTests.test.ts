@@ -1,6 +1,6 @@
 import { Crew } from "../src/model/cruise/crew";
-import { Recipie } from "../src/model/recipe";
-import { MealType } from '../src/model/recipe';
+import { Recipie } from "../src/model/cookbook/recipe";
+import { MealType } from '../src/model/cookbook/recipe';
 import { makeCrewMembers, createTestRecipe } from './cruiseTestHarness';
 import { Cruise } from '@/model/cruise';
 

@@ -1,5 +1,5 @@
 import { useCookbook } from '@/app/cookbook/CookbookProvider';
-import { SupplyCatalog } from '@/model/supply';
+import { SupplyCatalog } from '@/model/cookbook/supply';
 import { createContext, ReactNode, useContext, useEffect, useState, useRef } from 'react';
 import { Cruise } from '@/model/cruise';
 import { cruiseRepository } from '@/data/cruiseRepository';

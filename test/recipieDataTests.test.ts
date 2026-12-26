@@ -66,7 +66,7 @@ jest.mock('./fixtures/supplies.json', () => [
 import { recipieRepository } from './fixtures/recipieRepository';
 import { supplyCatalog } from './fixtures/supplyRepository';
 import suppliesData from './fixtures/supplies.json';
-import { Recipie, RecipieData, MealType, IngredientAmount } from '../src/model/recipe';
+import { Recipie, RecipieData, MealType, IngredientAmount } from '../src/model/cookbook/recipe';
 
 const { getAll: getRecipies, getById: getRecipeById } = recipieRepository;
 

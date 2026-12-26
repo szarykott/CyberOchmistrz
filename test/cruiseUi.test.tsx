@@ -7,7 +7,7 @@ import { CruiseProvider, useCruise } from '../src/app/cruises/CruiseProvider';
 import CruiseMenuTab from '../src/app/cruises/mealPlan/CruiseMenuTab';
 import CruiseSuppliesTab from '../src/app/cruises/supplies/CruiseSuppliesTab';
 import { Cruise } from '../src/model/cruise';
-import { MealType } from '../src/model/recipe';
+import { MealType } from '../src/model/cookbook/recipe';
 import { cruiseRepository } from '../src/data/cruiseRepository';
 import EditCruisePage from '../src/app/cruises/edit/page';
 import AddCruiseForm from '../src/app/cruises/add/AddCruiseForm';

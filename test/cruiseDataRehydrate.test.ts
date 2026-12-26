@@ -1,6 +1,6 @@
 import { restoreCruise } from '../src/data/cruiseRepository';
 import { CruiseDayRecipe, Cruise } from '../src/model/cruise';
-import { Recipie, RecipieData, MealType } from '../src/model/recipe';
+import { Recipie, RecipieData, MealType } from '../src/model/cookbook/recipe';
 import { Diet, CrewMember } from '../src/model/cruise/crew';
 
 const makeRecipe = (id: string): RecipieData =>

@@ -1,4 +1,4 @@
-import { normalizeName } from './cookbook';
+import { normalizeName } from './index';
 import type { SupplyData } from './supply';
 
 const fold = (name: string) => normalizeName(name).normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ł', 'l');

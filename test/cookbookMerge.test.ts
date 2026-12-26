@@ -1,7 +1,7 @@
 import { Cookbook } from '../src/model/cookbook';
 import { mergeCookbooks } from '../src/model/cookbookMerge';
-import { findCandidates, suggestPairs } from '../src/model/productMatching';
-import { MealType } from '../src/model/recipe';
+import { findCandidates, suggestPairs } from '../src/model/cookbook/productMatching';
+import { MealType } from '../src/model/cookbook/recipe';
 
 describe('cookbook merge', () => {
   const egg = { id: 'egg', name: 'Jajko', unit: 'sztuki', category: 'nabiał',

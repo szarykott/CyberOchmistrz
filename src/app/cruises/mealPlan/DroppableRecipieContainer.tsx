@@ -8,7 +8,7 @@ import { Diet, DIET_REGISTRY, CrewMember } from '../../../model/cruise/crew';
 import { useCruise } from '../CruiseProvider';
 import { declineUnit } from '../../../utils/polishDeclension';
 import { CruiseDayRecipe, RecipeAssignment } from '@/model/cruise';
-import { MealType } from '@/model/recipe';
+import { MealType } from '@/model/cookbook/recipe';
 
 interface DroppableRecipieContainerProps {
   dayNumber: number;

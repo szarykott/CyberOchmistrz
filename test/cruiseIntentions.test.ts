@@ -1,7 +1,7 @@
 import { restoreCruise } from '../src/data/cruiseRepository';
 import { Crew } from "../src/model/cruise/crew";
 import { Cruise } from '../src/model/cruise';
-import { Recipie, MealType } from '../src/model/recipe';
+import { Recipie, MealType } from '../src/model/cookbook/recipe';
 import { createTestRecipe, makeCrewMembers } from './cruiseTestHarness';
 
 describe('Cruise intentions', () => {

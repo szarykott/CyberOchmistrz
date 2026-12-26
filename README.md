@@ -96,11 +96,11 @@ CyberOchmistrz/
 │   │   │   ├── supplies.ts    # Additional supply amounts, scaling, and grouping
 │   │   │   ├── shoppingList.ts # Derived shopping list and CSV generation
 │   │   │   └── internals.ts   # Shared immutable copying and ID generation
-│   │   ├── cookbook.ts        # Immutable cookbook and reference validation
+│   │   ├── cookbook/index.ts        # Immutable cookbook and reference validation
 │   │   ├── cookbookMerge.ts   # Conflict decisions and ingredient remapping
-│   │   ├── productMatching.ts # Optional suggestions with Polish spelling and token comparison
-│   │   ├── recipe.ts          # Immutable recipe, quantity scaling, and diet checks
-│   │   └── supply.ts          # Immutable Supply and catalog queries
+│   │   ├── cookbook/productMatching.ts # Optional suggestions with Polish spelling and token comparison
+│   │   ├── cookbook/recipe.ts          # Immutable recipe, quantity scaling, and diet checks
+│   │   └── cookbook/supply.ts          # Immutable Supply and catalog queries
 │   ├── types/                 # TypeScript interfaces and enums
 │   │   └── index.ts           # Shared UI types
 │   └── utils/

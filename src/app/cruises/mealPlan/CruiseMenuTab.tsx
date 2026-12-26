@@ -22,7 +22,7 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import DroppableDayItem from './DroppableDayItem';
-import { MealType } from '@/model/recipe';
+import { MealType } from '@/model/cookbook/recipe';
 import { RecipeAssignment } from '@/model/cruise';
 import { useCruise } from '@/app/cruises/CruiseProvider';
 

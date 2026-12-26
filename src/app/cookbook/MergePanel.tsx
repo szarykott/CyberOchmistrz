@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Cookbook } from '@/model/cookbook';
-import { suggestPairs } from '@/model/productMatching';
+import { suggestPairs } from '@/model/cookbook/productMatching';
 import { Conflict, Decision, mergeCookbooks } from '@/model/cookbookMerge';
 import { useCookbook } from './CookbookProvider';
 

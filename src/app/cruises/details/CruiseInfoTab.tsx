@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { cruiseRepository } from '../../../data/cruiseRepository';
 import { useRouter } from 'next/navigation';
 import { DIET_REGISTRY, CrewMember } from '../../../model/cruise/crew';
-import type { SupplyCatalog } from '@/model/supply';
+import type { SupplyCatalog } from '@/model/cookbook/supply';
 import { useCruise } from '@/app/cruises/CruiseProvider';
 
 export default function CruiseInfoTab() {

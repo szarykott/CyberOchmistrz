@@ -1,4 +1,4 @@
-import { SupplyCatalog, type SupplyData } from '../supply';
+import { SupplyCatalog, type SupplyData } from '../cookbook/supply';
 import { Crew, type CrewMember } from "./crew";
 import { newId } from "./internals";
 import { MealPlan, type CruiseDayData, type CruiseDay } from "./mealPlan";

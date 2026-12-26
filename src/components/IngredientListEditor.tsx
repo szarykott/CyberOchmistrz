@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import IngredientAmountEditor from './IngredientAmountEditor';
-import { Supply } from '@/model/supply';
+import { Supply } from '@/model/cookbook/supply';
 
 interface IngredientListEditorProps {
   ingredients: Array<{ id: string; amount: number }>;
