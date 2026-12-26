@@ -1,6 +1,7 @@
 import { restoreCruise } from '../src/data/cruiseRepository';
 import { CruiseDayRecipe, Cruise } from '../src/model/cruise';
-import { Recipie, RecipieData, MealType } from '../src/model/recipe';
+import { makeTestBook } from './cruiseTestHarness';
+import { RecipieData, MealType } from '../src/model/cookbook/recipe';
 import { Diet, CrewMember } from '../src/model/cruise/crew';
 
 const makeRecipe = (id: string): RecipieData =>
@@ -11,14 +12,15 @@ const makeRecipe = (id: string): RecipieData =>
     mealType: [MealType.DINNER],
     difficulty: 2,
     instructions: ['step'],
-    ingredients: [{ id: 'jajka', amount: 3 }],
+    ingredients: [{ id: 'jajka', amount: 3, unit: 'g' }],
   });
 
 const makeMember = (id: string): CrewMember => ({ id, name: `Member ${id}`, diet: 'omnivore' as Diet });
 
+const book = makeTestBook(['jajecznica', 'spaghetti', 'pesto'].map(makeRecipe), ['woda']);
 const makeRecipeEntry = (id: string, crewCount: number, mealSlot: MealType): CruiseDayRecipe => ({
   originalRecipeId: id,
-  recipe: Recipie.fromData(makeRecipe(id)),
+  recipe: book.recipies.find(item => item.id === id)!,
   crewCount,
   mealSlot,
 });
@@ -37,7 +39,7 @@ const originalCruise: Cruise = Cruise.createNew('Test Cruise', 2,
     recipes: [makeRecipeEntry('pesto', 2, MealType.DINNER)],
   },
 ], [{ id: 'woda', amount: 10, isPerPerson: false, isPerDay: true }],
-  '2030-06-01');
+  '2030-06-01', book);
 
 describe('Cruise JSON round-trip (rehydration)', () => {
   let roundTripped: Cruise;
@@ -78,7 +80,7 @@ describe('Cruise JSON round-trip (rehydration)', () => {
     const r = roundTripped.toJSON().days[0].recipes[0];
     expect(r.recipeData).toBeDefined();
     expect(r.recipeData.id).toBe('jajecznica');
-    expect(r.recipeData.ingredients).toEqual([{ id: 'jajka', amount: 3 }]);
+    expect(r.recipeData.ingredients).toEqual([{ id: 'jajka', amount: 3, unit: 'g' }]);
   });
 
   it('should preserve originalRecipeId', () => {

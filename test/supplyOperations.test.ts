@@ -1,4 +1,4 @@
-import { SupplyCatalog, Supply, Ingredient } from '../src/model/supply';
+import { SupplyCatalog, Supply, Ingredient } from '../src/model/cookbook/supply';
 
 // Mocked data for testing
 const mockedSupplies = [

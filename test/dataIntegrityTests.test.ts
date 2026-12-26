@@ -1,5 +1,5 @@
-import recipies from '../src/data/recipies.json';
-import supplies from '../src/data/supplies.json';
+import recipies from './fixtures/recipies.json';
+import supplies from './fixtures/supplies.json';
 
 describe('data integrity', () => {
   describe('duplicate IDs', () => {

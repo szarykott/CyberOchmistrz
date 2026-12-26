@@ -1,10 +1,10 @@
 "use client";
 
-import { supplyCatalog } from '@/data/supplyRepository';
-import Link from 'next/link';
+import { useCookbook } from '@/app/cookbook/CookbookProvider';
+import { variantSummary } from '@/utils/variantSummary';
 import StarRating from '@/components/StarRating';
 import { declineUnit } from '@/utils/polishDeclension';
-import { Recipie } from '@/model/recipe';
+import { Recipie } from '@/model/cookbook/recipe';
 
 interface RecipeDetailProps {
   dish: Recipie | null;
@@ -64,6 +64,7 @@ function Ingredient({
 }
 
 export default function RecipeDetail({ dish: recipie }: RecipeDetailProps) {
+  const { book: { catalog: supplyCatalog } } = useCookbook();
   if (!recipie) {
     return (
       <div className="h-full flex items-center justify-center">
@@ -83,7 +84,7 @@ export default function RecipeDetail({ dish: recipie }: RecipeDetailProps) {
     }
     acc[ingredient.category].push(ingredient);
     return acc;
-  }, {} as Record<string, typeof recipieIngredients>);
+  }, Object.create(null) as Record<string, typeof recipieIngredients>);
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-white dark:bg-gray-800">
@@ -108,16 +109,11 @@ export default function RecipeDetail({ dish: recipie }: RecipeDetailProps) {
       <div className="overflow-y-auto flex-grow p-3 md:p-4">
         <div className="flex justify-between items-center mb-4">
           <p className="text-sm md:text-base text-muted-dark">{recipie.description}</p>
-          <Link
-            href={`/recipes/edit?id=${recipie.id}`}
-            className="btn-primary flex-shrink-0 ml-2 px-3 py-1.5 text-sm"
-          >
-            Edytuj
-          </Link>
         </div>
 
         <div className="mb-5 md:mb-6">
           <h3 className="text-md md:text-lg font-medium mb-2">Składniki</h3>
+          {recipie.variants.map(({ name }) => <p key={name} className="mb-2 text-sm"><strong>{name}</strong> · {variantSummary(recipie, supplyCatalog, name)}</p>)}
           {Object.entries(ingredientsByCategory).map(([category, ingredients]) => (
             <div key={category} className="mb-3 md:mb-4">
               <h4 className="text-sm md:text-md font-medium my-2 text-muted-dark capitalize">{category}</h4>

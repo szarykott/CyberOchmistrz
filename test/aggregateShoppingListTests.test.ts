@@ -1,11 +1,13 @@
-import { supplyCatalog } from '../src/data/supplyRepository';
-import { CrewMember } from '../src/model/cruise/crew';
-import { CruiseDayRecipe, CruiseDay, CruiseSupply, Cruise } from '../src/model/cruise';
-import { Recipie, IngredientAmount, RecipieData, MealType } from '../src/model/recipe';
-import { AmountSource } from '../src/model/cruise/shoppingList';
+import { supplyCatalog } from './fixtures/supplyRepository';
+import { Crew, CrewMember } from '../src/model/cruise/crew';
+import { CruiseDayRecipe, CruiseDay, CruiseSupply } from '../src/model/cruise';
+import { Recipie, IngredientAmount, RecipieData, MealType } from '../src/model/cookbook/recipe';
+import { CruiseSupplies } from '../src/model/cruise/supplies';
+import { MealPlan } from '../src/model/cruise/mealPlan';
+import { ShoppingList, AmountSource } from '../src/model/cruise/shoppingList';
 
 // Mock the supplies data
-jest.mock('../src/data/supplies.json', () => [
+jest.mock('./fixtures/supplies.json', () => [
   {
     id: 'jajka',
     name: 'Jajka',
@@ -162,10 +164,10 @@ describe('aggregateShoppingList', () => {
     mealSlot: MealType.DINNER,
   });
 
-  const makeCruise = (p: { length: number; crewCount: number; days: CruiseDay[]; additionalSupplies?: CruiseSupply[] }): Cruise => {
-    return Cruise
-      .createNew('Test Cruise', p.length, makeCrewMembers(p.crewCount), p.days, p.additionalSupplies)
-  };
+  const makeCruise = (p: { length: number; crewCount: number; days: CruiseDay[]; additionalSupplies?: CruiseSupply[] }) => ({
+    shoppingList: new ShoppingList(MealPlan.create('trip', p.length, p.days),
+      Crew.fromMembers(makeCrewMembers(p.crewCount)), CruiseSupplies.fromEntries(p.additionalSupplies ?? [])),
+  });
 
   it('should return empty list for cruise with no recipes or additional supplies', () => {
     const result = makeCruise({
@@ -202,7 +204,7 @@ describe('aggregateShoppingList', () => {
         item('maslo', 8, 'gramy'),
       ]),
       'przyprawy': expect.arrayContaining([item('sol', 4, 'gramy')]),
-      'pieczywo': expect.arrayContaining([item('chleb', 0.6, 'sztuki')]),
+      'pieczywo': expect.arrayContaining([item('chleb', 1, 'sztuki')]),
     }));
   });
 
@@ -292,28 +294,12 @@ describe('aggregateShoppingList', () => {
     expect(result['środki czystości'][1].supply.name).toBe('Papier toaletowy');
   });
 
-  it('should handle missing supplies gracefully', () => {
+  it('should reject incomplete catalogs rather than guess units', () => {
     const testRecipe = makeRecipe('Test Recipe', [{ id: 'missing-ing', amount: 1 }]);
-
-    const result = makeCruise({
-      length: 1,
-      crewCount: 2,
-      days: [{ dayNumber: 1, recipes: [dayRecipe(testRecipe, 2)] }],
-      additionalSupplies: [{ id: 'missing-supply', amount: 3, isPerPerson: false, isPerDay: false }],
-    }).shoppingList.aggregate(supplyCatalog);
-
-    expect(result).toEqual(expect.objectContaining({
-      'Nieprawidłowe produkty': expect.arrayContaining([
-        expect.objectContaining({
-          supply: expect.objectContaining({ id: 'missing-ing', name: 'Nieprawidłowy produkt: missing-ing', unit: 'sztuki', isIngredient: true }),
-          amount: 2,
-        }),
-        expect.objectContaining({
-          supply: expect.objectContaining({ id: 'missing-supply', name: 'Nieprawidłowy produkt: missing-supply', unit: 'sztuki', isIngredient: false }),
-          amount: 3,
-        }),
-      ]),
-    }));
+    const cruise = makeCruise({
+      length: 1, crewCount: 2, days: [{ dayNumber: 1, recipes: [dayRecipe(testRecipe, 2)] }],
+    });
+    expect(() => cruise.shoppingList.aggregate(supplyCatalog)).toThrow('missing-ing');
   });
 
   it('should handle multiple additional supplies with different flags', () => {
@@ -511,7 +497,7 @@ describe('aggregateShoppingList', () => {
     ];
 
 
-    const cruise = Cruise.createNew('c', 1, makeCrewMembers(5), [{ dayNumber: 1, recipes }]);
+    const cruise = makeCruise({ length: 1, crewCount: 5, days: [{ dayNumber: 1, recipes }] });
     const result = cruise.shoppingList.aggregate(supplyCatalog);
 
     expect(result['ryby']).toEqual(expect.arrayContaining([item('tunczyk_w_sosie_wlasnym', 300, 'gramy')]));

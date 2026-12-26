@@ -1,7 +1,10 @@
 import { Cruise, CruiseSupply } from '../src/model/cruise';
-import { makeCrewMembers } from './cruiseTestHarness';
+import { makeCrewMembers, makeTestBook } from './cruiseTestHarness';
 
 describe('cruiseAdditionalSuppliesFlags', () => {
+  const book = makeTestBook([], ['woda_butelkowana', 'papier_toaletowy', 'mydło', 'water',
+    'worki_na_śmieci_120l', 'worki_na_śmieci_30l', 'płyn_do_naczyń', 'ręcznik_papierowy',
+    'herbata', 'kawa', 'zapalniczka', 'unknown-supply']);
   const supply = (id: string, amount: number, perPerson: boolean, perDay: boolean) =>
     expect.objectContaining({ id, amount, isPerPerson: perPerson, isPerDay: perDay });
 
@@ -14,7 +17,7 @@ describe('cruiseAdditionalSuppliesFlags', () => {
       opts?.length ?? 7,
       makeCrewMembers(opts?.crew ?? 4),
       undefined,
-      opts?.supplies
+      opts?.supplies, undefined, book
     );
 
     return cruise;
@@ -24,10 +27,10 @@ describe('cruiseAdditionalSuppliesFlags', () => {
     it('should allow multiple entries for same supply with different flag combinations', () => {
       let cruise = setupTestCruise();
 
-      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 10, isPerPerson: false, isPerDay: false }))
-        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 2, isPerPerson: true, isPerDay: false }))
-        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 1, isPerPerson: false, isPerDay: true }))
-        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 3, isPerPerson: true, isPerDay: true }));
+      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 10, isPerPerson: false, isPerDay: false }), book)
+        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 2, isPerPerson: true, isPerDay: false }), book)
+        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 1, isPerPerson: false, isPerDay: true }), book)
+        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 3, isPerPerson: true, isPerDay: true }), book);
 
       expect(cruise.supplies.entries).toHaveLength(4);
       expect(cruise.supplies.entries).toEqual(expect.arrayContaining([
@@ -46,7 +49,7 @@ describe('cruiseAdditionalSuppliesFlags', () => {
         ],
       });
 
-      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 5, isPerPerson: true, isPerDay: false }));
+      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 5, isPerPerson: true, isPerDay: false }), book);
 
       expect(cruise.supplies.entries).toHaveLength(2);
       expect(findSupply(cruise.supplies.entries, 'woda_butelkowana', false, false)?.amount).toBe(10);
@@ -65,7 +68,7 @@ describe('cruiseAdditionalSuppliesFlags', () => {
         ],
       });
 
-      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 1, isPerPerson: false, isPerDay: true }));
+      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 1, isPerPerson: false, isPerDay: true }), book);
 
       expect(cruise.supplies.entries).toHaveLength(3);
       expect(findSupply(cruise.supplies.entries, 'papier_toaletowy', false, false)?.amount).toBe(5);
@@ -79,7 +82,7 @@ describe('cruiseAdditionalSuppliesFlags', () => {
         supplies: [{ id: 'papier_toaletowy', amount: 5, isPerPerson: false, isPerDay: false }],
       });
 
-      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 10, isPerPerson: true, isPerDay: false }));
+      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 10, isPerPerson: true, isPerDay: false }), book);
 
       expect(cruise.supplies.entries).toHaveLength(2);
       expect(cruise.supplies.entries).toEqual(expect.arrayContaining([
@@ -126,8 +129,8 @@ describe('cruiseAdditionalSuppliesFlags', () => {
       let cruise = setupTestCruise();
 
       cruise = cruise
-        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 10, isPerPerson: false, isPerDay: false }))
-        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 15, isPerPerson: false, isPerDay: false }));
+        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 10, isPerPerson: false, isPerDay: false }), book)
+        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 15, isPerPerson: false, isPerDay: false }), book);
 
       expect(cruise.supplies.entries).toHaveLength(1);
       // overwrite semantics: second upsert (15) replaces the first (10)
@@ -138,13 +141,13 @@ describe('cruiseAdditionalSuppliesFlags', () => {
       let cruise = setupTestCruise({ id: 'complex-test-cruise', length: 10, crew: 5 });
 
       cruise = cruise
-        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 20, isPerPerson: false, isPerDay: false }))
-        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 2, isPerPerson: true, isPerDay: false }))
-        .updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 5, isPerPerson: false, isPerDay: true }))
-        .updateSupplies(supplies => supplies.upsert({ id: 'mydło', amount: 3, isPerPerson: false, isPerDay: false }))
-        .updateSupplies(supplies => supplies.upsert({ id: 'mydło', amount: 1, isPerPerson: true, isPerDay: true }))
-        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 25, isPerPerson: false, isPerDay: false }))
-        .updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 7, isPerPerson: false, isPerDay: true }))
+        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 20, isPerPerson: false, isPerDay: false }), book)
+        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 2, isPerPerson: true, isPerDay: false }), book)
+        .updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 5, isPerPerson: false, isPerDay: true }), book)
+        .updateSupplies(supplies => supplies.upsert({ id: 'mydło', amount: 3, isPerPerson: false, isPerDay: false }), book)
+        .updateSupplies(supplies => supplies.upsert({ id: 'mydło', amount: 1, isPerPerson: true, isPerDay: true }), book)
+        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 25, isPerPerson: false, isPerDay: false }), book)
+        .updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 7, isPerPerson: false, isPerDay: true }), book)
         .updateSupplies(supplies => supplies.remove('woda_butelkowana', true, false))
         .updateSupplies(supplies => supplies.remove('mydło', true, true));
 

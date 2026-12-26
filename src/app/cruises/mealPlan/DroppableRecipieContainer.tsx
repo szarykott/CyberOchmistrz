@@ -5,19 +5,18 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import DraggableRecipeItem from './DraggableRecipeItem';
 import { getMealCoverage, MealCoverage } from '../../../model/cruise/mealPlan/cruiseDietCoverage';
 import { Diet, DIET_REGISTRY, CrewMember } from '../../../model/cruise/crew';
-import { supplyCatalog } from '../../../data/supplyRepository';
+import { useCruise } from '../CruiseProvider';
 import { declineUnit } from '../../../utils/polishDeclension';
 import { CruiseDayRecipe, RecipeAssignment } from '@/model/cruise';
-import { MealType } from '@/model/recipe';
+import { MealType } from '@/model/cookbook/recipe';
 
 interface DroppableRecipieContainerProps {
   dayNumber: number;
   recipes: readonly CruiseDayRecipe[];
   crewMembers: readonly CrewMember[];
   getAssignments: (slot: MealType) => readonly RecipeAssignment[];
-  onEditIngredients: (assignment: RecipeAssignment) => void;
   onRemoveRecipe: (assignment: RecipeAssignment) => void;
-  onCrewCountChange: (assignment: RecipeAssignment, portions: number) => void;
+  onCrewCountChange: (assignment: RecipeAssignment, portions: number, variant?: string) => void;
   isDragging?: boolean;
 }
 
@@ -40,7 +39,6 @@ export default function DroppableRecipieContainer({
   recipes,
   crewMembers,
   getAssignments,
-  onEditIngredients,
   onRemoveRecipe,
   onCrewCountChange,
   isDragging = false,
@@ -60,7 +58,6 @@ export default function DroppableRecipieContainer({
             assignments={assignments}
             crewMembers={crewMembers}
             isDragging={isDragging}
-            onEditIngredients={onEditIngredients}
             onRemoveRecipe={onRemoveRecipe}
             onCrewCountChange={onCrewCountChange}
           />
@@ -77,7 +74,6 @@ interface SlotSectionProps {
   assignments: readonly RecipeAssignment[];
   crewMembers: readonly CrewMember[];
   isDragging: boolean;
-  onEditIngredients: DroppableRecipieContainerProps['onEditIngredients'];
   onRemoveRecipe: DroppableRecipieContainerProps['onRemoveRecipe'];
   onCrewCountChange: DroppableRecipieContainerProps['onCrewCountChange'];
 }
@@ -89,10 +85,10 @@ function SlotSection({
   assignments,
   crewMembers,
   isDragging,
-  onEditIngredients,
   onRemoveRecipe,
   onCrewCountChange,
 }: SlotSectionProps) {
+  const supplyCatalog = useCruise().cruise.catalog;
   const { setNodeRef, isOver } = useDroppable({
     id: `day-slot-${dayNumber}-${slot}`,
     data: {
@@ -152,7 +148,6 @@ function SlotSection({
                   assignment={assignment}
                   mealSlot={slot}
                   dayNumber={dayNumber}
-                  onEditIngredients={onEditIngredients}
                   onRemoveRecipe={onRemoveRecipe}
                   onCrewCountChange={onCrewCountChange}
                 />
@@ -177,6 +172,7 @@ interface CoverageDisplayProps {
 }
 
 function CoverageDisplay({ coverage, isSlotEmpty }: CoverageDisplayProps) {
+  const supplyCatalog = useCruise().cruise.catalog;
   const { unfed, totalPortions, totalNeeded, surplus, forbiddenIngredientCounts } = coverage;
   const hasUnfed = unfed.length > 0;
 

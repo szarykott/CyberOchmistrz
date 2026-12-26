@@ -1,3 +1,5 @@
+import { useCookbook } from '@/app/cookbook/CookbookProvider';
+
 import { createContext, ReactNode, useContext, useEffect, useState, useRef } from 'react';
 import { Cruise } from '@/model/cruise';
 import { cruiseRepository } from '@/data/cruiseRepository';
@@ -15,6 +17,7 @@ type CruiseProviderProps = {
 const CruiseContext = createContext<CruiseContextValue>(null!);
 
 export function CruiseProvider({ cruiseId, children }: CruiseProviderProps) {
+
   const [cruise, setCruiseState] = useState<Cruise>();
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -29,9 +32,10 @@ export function CruiseProvider({ cruiseId, children }: CruiseProviderProps) {
         setLoadError('Nie znaleziono rejsu');
         return;
       }
+
       currentCruise.current = found;
       setCruiseState(found);
-    }, () => {
+    }).catch(() => {
       if (active) setLoadError('Nie udało się wczytać rejsu');
     });
     return () => { active = false; };
@@ -69,4 +73,11 @@ export function useCruise(): CruiseContextValue {
     throw new Error('useCruise must be used within CruiseProvider');
   }
   return context;
+}
+
+export function useAvailableSupplies() {
+  const { book, available } = useCookbook();
+  const cruise = useCruise().cruise;
+  const blocked = cruise.catalogError(available ? book : undefined);
+  return { supplyCatalog: blocked ? cruise.catalog : book.catalog, blocked };
 }

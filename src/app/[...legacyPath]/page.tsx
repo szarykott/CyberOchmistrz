@@ -6,7 +6,8 @@ const destinations = new Map([
   ['rejsy/dodaj', '/cruises/add'],
   ['rejsy/edytuj', '/cruises/edit'],
   ['przepisy', '/recipes'],
-  ['przepisy/edytuj', '/recipes/edit'],
+  ['przepisy/edytuj', '/recipes'],
+  ['recipes/edit', '/recipes'],
   ['skladniki', '/supplies'],
 ]);
 

@@ -1,45 +1,57 @@
-import { MealType } from '../model/recipe';
-import { Cruise, type CruiseData, type CruiseDayData } from '../model/cruise';
+import { z } from 'zod';
+import { MealType, normalizeName, recipieSchema, supplySchema, validateRecipie } from '../model/cookbook';
+import { Cruise } from '../model/cruise';
 
-const STORAGE_KEY = 'cyber-ochmistrz-cruises';
+const STORAGE_KEY = 'cyber-ochmistrz-cruises-v2';
+const date = z.string().refine(value => Number.isFinite(Date.parse(value)));
+const count = z.number().int().nonnegative();
+const assignmentSchema = z.object({
+  assignmentId: z.string().min(1), originalRecipeId: z.string().min(1),
+  crewCount: count, mealSlot: z.enum(MealType), recipeData: recipieSchema,
+  // Variant names can include object property names such as "__proto__".
+  variantPortions: z.custom<Record<string, number>>(value =>
+    !!value && typeof value === 'object' && !Array.isArray(value) &&
+    Object.values(value).every(item => count.safeParse(item).success)),
+});
 
-function isCruiseData(value: unknown): value is CruiseData {
-  const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
-  const string = (v: unknown): v is string => typeof v === 'string';
-  const number = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-  const array = (v: unknown, check: (item: unknown) => boolean): boolean => Array.isArray(v) && v.every(check);
-  const slot = (v: unknown): boolean => Object.values(MealType).some(item => item === v);
-  const optional = (v: unknown, check: (item: unknown) => boolean): boolean => v === undefined || check(v);
-  const recipe = (v: unknown): boolean => record(v) && string(v.id) && string(v.name) && string(v.description)
-    && number(v.difficulty) && array(v.mealType, slot) && array(v.instructions, string)
-    && optional(v.developedBy, string) && optional(v.modifiedBy, item => array(item, string))
-    && array(v.ingredients, item => record(item) && string(item.id) && number(item.amount));
-  const assignment = (v: unknown): boolean => record(v) && optional(v.assignmentId, string)
-    && string(v.originalRecipeId) && number(v.crewCount) && slot(v.mealSlot) && recipe(v.recipeData);
-  const crew = (v: unknown): boolean => record(v) && string(v.id) && string(v.name)
-    && (v.diet === 'omnivore' || v.diet === 'vegetarian' || v.diet === 'vegan')
-    && optional(v.excludedSupplies, item => array(item, string));
-  const supply = (v: unknown): boolean => record(v) && string(v.id) && number(v.amount)
-    && typeof v.isPerPerson === 'boolean' && typeof v.isPerDay === 'boolean';
-  const date = (v: unknown): boolean => string(v) && Number.isFinite(Date.parse(v));
-  const calendarDate = (v: unknown): boolean => {
-    if (!string(v) || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
-    const parsed = new Date(`${v}T00:00:00Z`);
-    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === v;
-  };
-  if (!(record(value) && string(value.id) && string(value.name) && date(value.dateCreated) && date(value.dateModified)
-    && optional(value.startDate, calendarDate) && array(value.crewMembers, crew)
-    && Array.isArray(value.days) && value.days.every((day, index) => record(day)
-      && day.dayNumber === index + 1 && array(day.recipes, assignment))
-    && optional(value.additionalSupplies, item => array(item, supply)))) return false;
-  const days = value.days as CruiseDayData[];
-  const ids = days.flatMap(day => day.recipes.flatMap(entry => entry.assignmentId === undefined ? [] : [entry.assignmentId]));
-  return new Set(ids).size === ids.length;
-}
+const cruiseSchema = z.object({
+  version: z.literal(2), id: z.string().min(1), name: z.string(), dateCreated: date, dateModified: date,
+  startDate: z.iso.date().optional(),
+  cookbookId: z.uuid().optional(), cookbookName: z.string().trim().min(1).optional(),
+  cookbookHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  crewMembers: z.array(z.object({
+    id: z.string(), name: z.string(), diet: z.enum(['omnivore', 'vegetarian', 'vegan']),
+    excludedSupplies: z.array(z.string()).optional(),
+  })),
+  days: z.array(z.object({ dayNumber: z.number(), recipes: z.array(assignmentSchema) })),
+  additionalSupplies: z.array(z.object({
+    id: z.string(), amount: z.number().nonnegative(), isPerPerson: z.boolean(), isPerDay: z.boolean(),
+  })),
+  products: z.array(supplySchema).optional(),
+}).refine(data => {
+  const identity = [data.cookbookId, data.cookbookName, data.cookbookHash].filter(Boolean);
+  if (identity.length !== 0 && identity.length !== 3) return false;
+  const products = data.products ?? [];
+  if (new Set(products.map(product => product.id)).size !== products.length ||
+    products.some(product => product.id !== normalizeName(product.name))) return false;
+  const ids = new Set<string>();
+  return data.days.every((day, index) => day.dayNumber === index + 1 && day.recipes.every(entry => {
+    if (ids.has(entry.assignmentId)) return false;
+    ids.add(entry.assignmentId);
+    return entry.originalRecipeId === entry.recipeData.id && entry.recipeData.id === normalizeName(entry.recipeData.name);
+  }));
+});
 
 export function restoreCruise(input: unknown): Cruise {
-  if (!isCruiseData(input)) throw new Error('Nieprawidłowe dane rejsu');
-  return Cruise.fromData(input);
+  const result = cruiseSchema.safeParse(input);
+  if (!result.success) throw new Error('Nieprawidłowe dane rejsu');
+  try {
+    const cruise = Cruise.fromData(result.data);
+    for (const day of cruise.mealPlan.days) for (const { recipe } of day.recipes) validateRecipie(recipe, cruise.catalog);
+    return cruise;
+  } catch (error) {
+    throw new Error('Nieprawidłowe dane rejsu', { cause: error });
+  }
 }
 
 function readCruises(): Cruise[] {

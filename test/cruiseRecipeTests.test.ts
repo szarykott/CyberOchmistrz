@@ -1,6 +1,6 @@
 import { Cruise } from '@/model/cruise';
-import { Recipie, MealType } from '../src/model/recipe';
-import { createTestRecipe, createCruiseWithRecipes, makeCrewMembers } from './cruiseTestHarness';
+import { MealType } from '../src/model/cookbook/recipe';
+import { makeTestBook, createTestRecipe, createCruiseWithRecipes, makeCrewMembers } from './cruiseTestHarness';
 
 describe('cruiseRecipeData', () => {
 
@@ -13,11 +13,12 @@ describe('cruiseRecipeData', () => {
       const cruise = setupEmptyCruise();
       const recipeData = createTestRecipe('recipe-1', 'Test Recipe');
 
-      const updated = cruise.updateMealPlan(plan => plan.addRecipe({ day: 2, recipe: Recipie.fromData(recipeData), portions: 2, slot: MealType.DINNER }));
+      const book = makeTestBook([recipeData]);
+      const updated = cruise.updateMealPlan(plan => plan.addRecipe({ day: 2, recipe: book.recipies[0], portions: 2, slot: MealType.DINNER }), book);
 
       expect(updated.mealPlan.days[1].recipes).toHaveLength(1);
       expect(updated.mealPlan.days[1].recipes[0]).toEqual(expect.objectContaining({
-        originalRecipeId: 'recipe-1',
+        originalRecipeId: 'test recipe',
         recipe: expect.objectContaining({ name: recipeData.name }),
         crewCount: 2,
         mealSlot: MealType.DINNER,
@@ -28,16 +29,18 @@ describe('cruiseRecipeData', () => {
       const cruise = setupEmptyCruise();
       const recipeData = createTestRecipe('recipe-1', 'Test Recipe');
 
-      const updated = cruise.updateMealPlan(plan => plan.addRecipe({ day: 2000, recipe: Recipie.fromData(recipeData), portions: 2, slot: MealType.DINNER }));
+      const book = makeTestBook([recipeData]);
+      const updated = cruise.updateMealPlan(plan => plan.addRecipe({ day: 2000, recipe: book.recipies[0], portions: 2, slot: MealType.DINNER }), book);
 
       expect(cruise).toBe(updated);
     });
 
     it('should snapshot recipe data when adding to cruise', () => {
       const cruise = setupEmptyCruise();
-      const originalRecipeData = createTestRecipe('recipe-1', 'Original Recipe');
+      const originalRecipeData = createTestRecipe('original recipe', 'Original Recipe');
 
-      const updated = cruise.updateMealPlan(plan => plan.addRecipe({ day: 2, recipe: Recipie.fromData(originalRecipeData), portions: 2, slot: MealType.DINNER }));
+      const book = makeTestBook([originalRecipeData]);
+      const updated = cruise.updateMealPlan(plan => plan.addRecipe({ day: 2, recipe: book.recipies[0], portions: 2, slot: MealType.DINNER }), book);
 
       // The cruise owns a detached snapshot.
       const recipeInCruise = updated.mealPlan.days[1].recipes[0].recipe;

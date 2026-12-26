@@ -18,7 +18,7 @@ describe('cruiseRepository', () => {
 
   const expectCruisesStored = (expectedCruises: Cruise[]) => {
     expect(localStorageMock.setItem).toHaveBeenCalledWith(
-      'cyber-ochmistrz-cruises',
+      'cyber-ochmistrz-cruises-v2',
       JSON.stringify(expectedCruises)
     );
   };

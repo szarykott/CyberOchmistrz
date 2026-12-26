@@ -40,7 +40,8 @@ test('supervisor terminates synchronous loops', async () => {
 
 test('property campaign shrinks, deduplicates, continues and replays a finding', async () => {
   const output = await mkdtemp(path.join(os.tmpdir(), 'model-properties-'));
-  assert.equal((await cli(['--engine', 'properties', '--seconds', '4', '--self-test', '--output', output])).code, 1);
+  // Allow two rotations through the property suite, including process startup.
+  assert.equal((await cli(['--engine', 'properties', '--seconds', '12', '--self-test', '--output', output])).code, 1);
   const { directory, summary } = await report(output);
   assert.equal(summary.status, 'finished');
   assert.ok(summary.engines.properties.batches > 7);
@@ -59,7 +60,8 @@ test('property campaign shrinks, deduplicates, continues and replays a finding',
 
 test('fuzz campaign persists a reproducer and continues across targets', async () => {
   const output = await mkdtemp(path.join(os.tmpdir(), 'model-fuzz-'));
-  assert.equal((await cli(['--engine', 'fuzz', '--seconds', '5', '--self-test', '--output', output])).code, 1);
+  // Both targets load and instrument the complete domain before running.
+  assert.equal((await cli(['--engine', 'fuzz', '--seconds', '16', '--self-test', '--output', output])).code, 1);
   const { directory, summary } = await report(output);
   assert.ok(summary.engines.fuzz.batches > 1);
   assert.deepEqual(new Set(summary.findings.map(item => item.target)), new Set(['restoration', 'allocation']));
@@ -75,7 +77,8 @@ test('SIGTERM keeps a readable interrupted campaign report', async () => {
   const output = await mkdtemp(path.join(os.tmpdir(), 'model-interrupt-'));
   const child = execFile(process.execPath, ['scripts/model-testing.mjs', '--engine', 'properties', '--seconds', '60', '--output', output]);
   const closed = new Promise(resolve => child.once('close', code => resolve(code)));
-  await new Promise(resolve => {
+  await new Promise((resolve, reject) => {
+    child.once('close', code => reject(new Error('Campaign stopped before starting, exit code ' + code)));
     child.stdout.on('data', chunk => { if (chunk.toString().includes('Starting properties')) resolve(); });
   });
   child.kill('SIGTERM');
@@ -85,7 +88,8 @@ test('SIGTERM keeps a readable interrupted campaign report', async () => {
 
 test('native fuzzing instruments model code and executes generated inputs', async () => {
   const output = await mkdtemp(path.join(os.tmpdir(), 'model-coverage-'));
-  assert.equal((await cli(['--engine', 'fuzz', '--seconds', '6', '--output', output])).code, 0);
+  // Give each target eight seconds for instrumentation and corpus execution.
+  assert.equal((await cli(['--engine', 'fuzz', '--seconds', '16', '--output', output])).code, 0);
   const { directory, summary } = await report(output);
   assert.ok(summary.engines.fuzz.runs > 0);
   const log = await readFile(path.join(directory, 'fuzz-0.log'), 'utf8');

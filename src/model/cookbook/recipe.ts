@@ -1,11 +1,22 @@
-import type { Diet } from './cruise/crew';
-import { owned } from './cruise/internals';
+import { freeze } from 'immer';
+import { normalizeName } from './names';
 import type { Ingredient } from './supply';
+
+export interface VariantChange {
+  readonly originalId?: string;
+  readonly ingredient?: IngredientAmount;
+}
+
+export interface RecipieVariant {
+  readonly name: string;
+  readonly changes: readonly VariantChange[];
+}
 
 export interface RecipieData {
   readonly id: string;
   readonly name: string;
   readonly ingredients: readonly IngredientAmount[];
+  readonly variants?: readonly RecipieVariant[];
   readonly description: string;
   readonly mealType: readonly MealType[];
   readonly difficulty: number; // 1-5 stars
@@ -14,13 +25,11 @@ export interface RecipieData {
   readonly modifiedBy?: readonly string[]; // Array of people who modified the recipe
 }
 
-export type RecipieChanges = Partial<Pick<RecipieData, 'name' | 'ingredients'>>;
-
 export class Recipie {
   readonly #data: RecipieData;
 
   private constructor(data: RecipieData) {
-    this.#data = owned(data);
+    this.#data = freeze(JSON.parse(JSON.stringify(data)) as RecipieData, true);
     Object.freeze(this);
   }
 
@@ -39,12 +48,24 @@ export class Recipie {
   }
 
   static requireIngredients(ingredients: readonly IngredientAmount[]): void {
-    if (ingredients.length === 0) throw new Error('Recipe must have at least one ingredient');
+    if (ingredients.length === 0) throw new Error('Przepis musi mieć co najmniej jeden składnik.');
   }
 
   get id() { return this.#data.id; }
   get name() { return this.#data.name; }
   get ingredients() { return this.#data.ingredients; }
+  get variants(): readonly RecipieVariant[] { return this.#data.variants ?? Object.freeze([]); }
+
+  ingredientsForVariant(name?: string): readonly IngredientAmount[] {
+    if (name === undefined) return this.ingredients;
+    const variant = this.variants.find(item => normalizeName(item.name) === normalizeName(name));
+    if (!variant) throw new Error(`Brak wariantu „${name}” w przepisie „${this.name}”.`);
+    const removed = new Set(variant.changes.map(change => change.originalId));
+    return Object.freeze([
+      ...this.ingredients.filter(item => !removed.has(item.id)),
+      ...variant.changes.flatMap(change => change.ingredient ? [change.ingredient] : [])
+    ]);
+  }
   get description() { return this.#data.description; }
   get mealType() { return this.#data.mealType; }
   get difficulty() { return this.#data.difficulty; }
@@ -56,24 +77,11 @@ export class Recipie {
     return this.#data;
   }
 
-  withChanges(changes: RecipieChanges): Recipie {
-    const name = changes.name ?? this.name;
-    const ingredients = changes.ingredients ?? this.ingredients;
-    Recipie.requireIngredients(ingredients);
-    const sameIngredients = ingredients === this.ingredients || (
-      ingredients.length === this.ingredients.length && ingredients.every((item, index) =>
-        item.id === this.ingredients[index].id && item.amount === this.ingredients[index].amount
-      )
-    );
-    return name === this.name && sameIngredients
-      ? this
-      : new Recipie({ ...this.#data, name, ingredients });
-  }
-
   ingredientDetails(findIngredient: (id: string) => Ingredient | undefined) {
     return this.ingredients.map(amount => {
       const ingredient = findIngredient(amount.id);
-      if (ingredient) return { ...amount, ...ingredient.toData(), isVegan: ingredient.isVegan, isVegetarian: ingredient.isVegetarian };
+      if (ingredient) return { ...ingredient.toData(), ...amount, unit: amount.unit ?? ingredient.unit,
+        isVegan: ingredient.isVegan, isVegetarian: ingredient.isVegetarian };
       console.warn(`Ingredient with id "${amount.id}" not found`);
       // Return a default ingredient to prevent errors
       return {
@@ -87,16 +95,14 @@ export class Recipie {
     });
   }
 
-  ingredientsForPortions(portions: number): readonly (IngredientAmount & { readonly totalAmount: number })[] {
-    return this.ingredients.map(item => ({ ...item, totalAmount: item.amount * portions }));
-  }
-
-  matchesDiet(diet: Diet, findIngredient: (id: string) => Ingredient | undefined): boolean {
+  matchesDiet(diet: 'omnivore' | 'vegetarian' | 'vegan', findIngredient: (id: string) => Ingredient | undefined,
+    variant?: string): boolean {
     if (diet === 'omnivore') return true;
+    const ingredients = this.ingredientsForVariant(variant);
     // Defense-in-depth: legacy snapshots from localStorage may contain no ingredients
-    if (this.ingredients.length === 0) return false;
+    if (ingredients.length === 0) return false;
     const flag = diet === 'vegan' ? 'isVegan' : 'isVegetarian';
-    return this.ingredients.every(ingredient => findIngredient(ingredient.id)?.[flag] === true);
+    return ingredients.every(ingredient => findIngredient(ingredient.id)?.[flag] === true);
   }
 }
 
@@ -110,4 +116,5 @@ export enum MealType {
 export interface IngredientAmount {
   readonly id: string;
   readonly amount: number;
+  readonly unit?: string;
 }

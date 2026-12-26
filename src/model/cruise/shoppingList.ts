@@ -1,7 +1,6 @@
 import type { Crew } from "./crew";
-import { Supply } from "../supply";
-import type { SupplyCatalog } from '../supply';
-import type { MealPlan } from "./mealPlan";
+import { convertAmount, dimensionOf, Exact, formatAmount, readableAmount, type Supply, type SupplyCatalog } from '../cookbook';
+import { cookingIngredients, totalPortions, type MealPlan } from "./mealPlan";
 import type { CruiseSupplies } from "./supplies";
 
 export interface AggregatedShoppingList {
@@ -11,6 +10,7 @@ export interface AggregatedShoppingList {
 export interface AggregatedItem {
   readonly supply: Supply;
   readonly amount: number; // total amount needed
+  readonly purchase: { readonly amount: number; readonly unit: string; readonly approximate: boolean };
   readonly sources: readonly AmountSource[];
 }
 
@@ -18,12 +18,12 @@ export type AmountSource = RecipeAmountSource | AdditionalSupplyAmountSource;
 
 export class RecipeAmountSource {
   readonly type = 'recipe' as const;
-  readonly amount: number; // base amount before crew scaling
+  readonly amount: number; // average per portion before rounding for the preparation
   readonly recipeName?: string;
   readonly dayNumber?: number;
   readonly crewCount: number;
 
-  constructor(amount: number, recipeName?: string, dayNumber?: number, crewCount: number = 1) {
+  constructor(amount: number, recipeName: string, dayNumber: number, crewCount: number, readonly totalAmount: number) {
     this.amount = amount;
     this.recipeName = recipeName;
     this.dayNumber = dayNumber;
@@ -38,7 +38,7 @@ export class AdditionalSupplyAmountSource {
   readonly isPerPerson: boolean;
   readonly isPerDay: boolean;
 
-  constructor(amount: number, isPerPerson: boolean, isPerDay: boolean) {
+  constructor(amount: number, isPerPerson: boolean, isPerDay: boolean, readonly totalAmount: number) {
     this.amount = amount;
     this.isPerPerson = isPerPerson;
     this.isPerDay = isPerDay;
@@ -46,85 +46,63 @@ export class AdditionalSupplyAmountSource {
   }
 }
 
+function purchaseFor(supply: Supply, quantity: Exact) {
+  const ratio = supply.purchase;
+  const unit = supply.purchaseUnit;
+  const amount = ratio
+    ? convertAmount(quantity, supply.unit, ratio.culinaryUnit).multiply(ratio.amount).divide(ratio.culinaryAmount)
+    : convertAmount(quantity, supply.unit, unit);
+  const rounded = dimensionOf(unit) === 'count' ? amount.ceil() : amount;
+  return Object.freeze({ ...readableAmount(rounded, unit), approximate: !!ratio });
+}
+
 function aggregateShoppingList(mealPlan: MealPlan, crew: Crew, supplies: CruiseSupplies, supplyCatalog: SupplyCatalog): AggregatedShoppingList {
   // Map to hold all items with their total amounts and sources
-  const itemsMap: Map<string, { supply: Supply, amount: number, sources: AmountSource[] }> = new Map();
+  const itemsMap = new Map<string, { supply: Supply, quantity: Exact, sources: AmountSource[] }>();
 
   // Helper function to add items to the itemsMap
-  const addToItemsMap = (
-    itemsMap: Map<string, { supply: Supply, amount: number, sources: AmountSource[] }>,
-    supply: Supply,
-    amount: number,
-    source: AmountSource
-  ) => {
-    if (itemsMap.has(supply.id)) {
+  const addToItemsMap = (supply: Supply, quantity: Exact, source: AmountSource) => {
+    const existing = itemsMap.get(supply.id);
+    if (existing) {
       // Add to existing item
-      const existingItem = itemsMap.get(supply.id)!;
-      existingItem.amount += amount;
-      existingItem.sources.push(source);
+      existing.quantity = existing.quantity.add(quantity);
+      existing.sources.push(source);
     } else {
       // Add new item
-      itemsMap.set(supply.id, {
-        supply,
-        amount,
-        sources: [source]
-      });
+      itemsMap.set(supply.id, { supply, quantity, sources: [source] });
     }
   };
 
-  // Helper function to create invalid supply placeholder
-  const createInvalidSupply = (id: string, isIngredient: boolean): Supply => Supply.fromData({
-    id,
-    name: `Nieprawidłowy produkt: ${id}`,
-    unit: 'sztuki',
-    isIngredient: isIngredient,
-    category: 'Nieprawidłowe produkty'
-  });
-
-  // 1. Add ingredients from recipes in the meal plan, scaled by each recipe's crewCount
-  mealPlan.days.forEach(day => {
-    day.recipes.forEach(recipe => {
-      if (recipe.crewCount === 0) return;
-      recipe.recipe.ingredientsForPortions(recipe.crewCount).forEach(ingredientAmount => {
-        let ingredient = supplyCatalog.getById(ingredientAmount.id);
-        if (!ingredient) {
-          ingredient = createInvalidSupply(ingredientAmount.id, true);
-        }
-        // Preserve the per-person amount in the explanation of the scaled total
-        const source = new RecipeAmountSource(ingredientAmount.amount, recipe.recipe.name, day.dayNumber, recipe.crewCount);
-
-        addToItemsMap(itemsMap, ingredient, ingredientAmount.totalAmount, source);
-      });
-    });
-  });
+  // 1. Round pieces once per preparation after combining all variants.
+  for (const day of mealPlan.days) for (const entry of day.recipes) {
+    const portions = totalPortions(entry);
+    for (const { supply, amount, exact, unrounded } of cookingIngredients(entry, supplyCatalog)) {
+      const source = new RecipeAmountSource(unrounded.divide(portions).toNumber(), entry.recipe.name, day.dayNumber, portions, amount);
+      addToItemsMap(supply, exact, source);
+    }
+  }
 
   // 2. Add items from additional supplies
   supplies.entries.forEach(item => {
-    let supply = supplyCatalog.getById(item.id);
-    if (!supply) {
-      supply = createInvalidSupply(item.id, false);
-    }
+    const supply = supplyCatalog.getById(item.id);
+    if (!supply) throw new Error('Brak produktu: ' + item.id);
     // Calculate scaled amount based on flags
     const crewMultiplier = item.isPerPerson ? crew.members.length : 1;
     const dayMultiplier = item.isPerDay ? mealPlan.duration : 1;
-    const scaledAmount = item.amount * crewMultiplier * dayMultiplier;
-    const source = new AdditionalSupplyAmountSource(item.amount, item.isPerPerson, item.isPerDay);
-
-    addToItemsMap(itemsMap, supply, scaledAmount, source);
+    const scaled = Exact.of(item.amount).multiply(crewMultiplier).multiply(dayMultiplier);
+    const quantity = supply.dimension === 'count' ? scaled.ceil() : scaled;
+    const source = new AdditionalSupplyAmountSource(item.amount, item.isPerPerson, item.isPerDay, quantity.toNumber());
+    addToItemsMap(supply, quantity, source);
   });
 
   // Group items by category
-  const groupedItems: Record<string, AggregatedItem[]> = {};
-
-  itemsMap.forEach((item) => {
-    const category = item.supply.category || (item.supply.isIngredient ? 'inne' : 'Pozostałe produkty');
-
-    if (!groupedItems[category]) {
-      groupedItems[category] = [];
-    }
-
-    Object.freeze(item.sources);
-    groupedItems[category].push(Object.freeze(item));
+  const groupedItems: Record<string, AggregatedItem[]> = Object.create(null);
+  itemsMap.forEach(({ supply, quantity, sources }) => {
+    const category = supply.category || (supply.isIngredient ? 'inne' : 'Pozostałe produkty');
+    groupedItems[category] ??= [];
+    groupedItems[category].push(Object.freeze({
+      supply, amount: quantity.toNumber(), purchase: purchaseFor(supply, quantity), sources: Object.freeze(sources),
+    }));
   });
 
   // Sort items in each category alphabetically
@@ -156,18 +134,19 @@ export function generateShoppingListCSV(aggregatedList: AggregatedShoppingList):
 
   rows.push(headers.join(','));
 
-  const sortedCategories = Object.keys(aggregatedList).sort();
+  const sortedCategories = Object.keys(aggregatedList).sort((a, b) => a.localeCompare(b, 'pl'));
 
   sortedCategories.forEach(category => {
     const items = aggregatedList[category];
 
     items.forEach(item => {
+      const note = item.purchase.approximate ? `Oszacowanie (potrzeba ${formatAmount(item.amount, item.supply.unit)})` : '';
       const row = [
         escapeCSVValue(category),
         escapeCSVValue(item.supply.name),
-        item.amount.toString(),
-        escapeCSVValue(item.supply.unit),
-        escapeCSVValue(item.supply.description || '')
+        item.purchase.amount.toString(),
+        escapeCSVValue(item.purchase.unit),
+        escapeCSVValue([note, item.supply.description].filter(Boolean).join(' — '))
       ];
       rows.push(row.join(','));
     });

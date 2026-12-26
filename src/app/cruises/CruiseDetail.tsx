@@ -1,5 +1,6 @@
 'use client';
 
+import { useCookbook } from '../cookbook/CookbookProvider';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CruiseSuppliesTab from './supplies/CruiseSuppliesTab';
@@ -10,7 +11,31 @@ import { useCruise } from './CruiseProvider';
 
 export default function CruiseDetail() {
   const router = useRouter();
-  const { cruise } = useCruise();
+  const { cruise, setCruise } = useCruise();
+  const { book, available } = useCookbook();
+  const blocked = cruise.catalogError(available ? book : undefined);
+  const canUpdate = available && cruise.cookbookId === book.cookbookId && cruise.cookbookHash !== book.cookbookHash;
+
+  async function updateCookbook() {
+    try {
+      await setCruise(current => {
+        const result = current.prepareUpdate(book);
+        if (!result.cruise || result.errors.length) {
+          window.alert(['Nie można zaktualizować rejsu.', ...result.errors].join('\n'));
+          return current;
+        }
+        const count = current.mealPlan.days.reduce((n, day) => n + day.recipes.length, 0);
+        const summary = [
+          'Zaktualizować cały rejs z książki „' + book.name + '”?',
+          'Liczba przypisań dań: ' + count + '. Produkty w rejsie: ' + current.catalog.all.length + '.',
+          'Zastąpimy przepisy, warianty i dane produktów, w tym przeliczniki i właściwości dietetyczne. Sprawdzimy diety i przeliczymy zakupy.',
+        ];
+        return window.confirm(summary.join('\n')) ? result.cruise : current;
+      });
+    } catch {
+      // The provider reports storage errors and retains the previous cruise.
+    }
+  }
   const [activeTab, setActiveTab] = useState<'info' | 'plan' | 'supplies' | 'shopping'>('info');
 
   if (!cruise) {
@@ -41,6 +66,12 @@ export default function CruiseDetail() {
         </div>
       </div>
 
+      {blocked && <section role="status" className="p-3 text-sm space-y-2">
+        <p>{blocked}</p>
+        {canUpdate && <>
+          <button type="button" className="btn-primary" onClick={updateCookbook}>Aktualizuj rejs z książki kucharskiej</button>
+        </>}
+      </section>}
       <div className="tab-container">
         <div className="tab-buttons">
           <button

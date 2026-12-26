@@ -1,5 +1,6 @@
 'use client';
 
+import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import { useState } from 'react';
 import type { Crew } from '../../../model/cruise/crew';
 import { useRouter } from 'next/navigation';
@@ -7,6 +8,7 @@ import CrewEditor from '../forms/CrewEditor';
 import { useCruise } from '@/app/cruises/CruiseProvider';
 
 export default function EditCruiseForm() {
+  const { book, available } = useCookbook();
   const router = useRouter();
   const { cruise, setCruise } = useCruise();
   const [isSaving, setIsSaving] = useState(false);
@@ -92,7 +94,7 @@ export default function EditCruiseForm() {
         const updated = current
           .rename(formData.name)
           .changeDuration(formData.length)
-          .replaceCrew(formData.crew);
+          .replaceCrew(formData.crew, available ? book : undefined);
         return formData.startDate
           ? updated.changeStartDate(formData.startDate)
           : updated.clearStartDate();
@@ -148,7 +150,7 @@ export default function EditCruiseForm() {
 
         <div>
           <label className="form-label">Załoga</label>
-          <CrewEditor
+          <CrewEditor allowExclusions={!!cruise.cookbookId}
             crew={formData.crew}
             onChange={handleCrewChange}
           />

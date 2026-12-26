@@ -1,6 +1,6 @@
 'use client';
 
-import { Supply } from "@/model/supply";
+import { Supply } from "@/model/cookbook/supply";
 
 interface IngredientAmountEditorProps {
   value: number;
