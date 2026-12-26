@@ -1,6 +1,7 @@
 'use client';
 
 
+import { Exact, formatAmount } from '@/model/cookbook';
 import { useState, useEffect } from 'react';
 import { generateShoppingListCSV } from '../../../model/cruise/shoppingList';
 import { declineUnit } from '../../../utils/polishDeclension';
@@ -54,9 +55,7 @@ export default function ShoppingListTab() {
       tooltipContent += `Z przepisów:\n`;
       recipeSources.forEach(source => {
         if (source.recipeName && source.dayNumber !== undefined) {
-          const crewCount = source.crewCount ?? 1;
-          const scaledAmount = source.amount * crewCount;
-          tooltipContent += `- Dzień ${source.dayNumber}, ${source.recipeName}: ${source.amount} ${declineUnit(item.supply.unit, source.amount)} × ${crewCount} ${declineUnit('załogant', crewCount)} = ${scaledAmount} ${declineUnit(item.supply.unit, scaledAmount)}\n`;
+          tooltipContent += `- Dzień ${source.dayNumber}, ${source.recipeName}: ${formatAmount(source.totalAmount, item.supply.unit)}\n`;
         }
       });
     }
@@ -67,15 +66,15 @@ export default function ShoppingListTab() {
       if (tooltipContent) tooltipContent += '\n';
       tooltipContent += `Z dodatkowych zakupów:\n`;
       additionalSources.forEach(source => {
-        const crewMultiplier = source.isPerPerson ? cruise.crew.members.length : 1;
-        const dayMultiplier = source.isPerDay ? cruise.duration : 1;
-        const scaledAmount = source.amount * crewMultiplier * dayMultiplier;
+        const scaledAmount = source.totalAmount;
         let calculation = `${source.amount} ${declineUnit(item.supply.unit, source.amount)}`;
         if (source.isPerPerson) calculation += ` × ${cruise.crew.members.length} ${declineUnit('załogant', cruise.crew.members.length)}`;
         if (source.isPerDay) calculation += ` × ${cruise.duration} dni`;
-        if (source.isPerPerson || source.isPerDay){
-          calculation += ` = ${scaledAmount} ${declineUnit(item.supply.unit, scaledAmount)}`;
-        }
+        const computed = Exact.of(source.amount)
+          .multiply(source.isPerPerson ? cruise.crew.members.length : 1)
+          .multiply(source.isPerDay ? cruise.duration : 1).toNumber();
+        if (source.isPerPerson || source.isPerDay) calculation += ' = ' + formatAmount(computed, item.supply.unit);
+        if (computed !== scaledAmount) calculation += ' → po zaokrągleniu ' + formatAmount(scaledAmount, item.supply.unit);
         tooltipContent += `- ${calculation}\n`;
       });
     }
@@ -120,7 +119,8 @@ export default function ShoppingListTab() {
                           className="shopping-item-amount flex items-center gap-1"
                           onClick={() => toggleAccordion(item.supply.id)}
                         >
-                          {item.amount} {declineUnit(item.supply.unit, item.amount)}
+                          {item.purchase.approximate && 'ok. '}{formatAmount(item.purchase.amount, item.purchase.unit)}
+                          {item.purchase.approximate && <small>(potrzeba {formatAmount(item.amount, item.supply.unit)})</small>}
                           <svg
                             className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
                             fill="none"
@@ -152,7 +152,7 @@ export default function ShoppingListTab() {
       <div className="mt-6 border-t pt-4">
         <h3 className="subsection-header">Wskazówki</h3>
         <p className="text-sm text-muted-dark">
-          Ta lista zawiera wszystkie produkty zebrane z planu posiłków (skalowane do liczby załogantów)
+          Ta lista zawiera wszystkie produkty zebrane z planu posiłków (według zaplanowanych porcji dań i wariantów)
           oraz dodatkowych zakupów. Kliknij na ilość produktu, aby rozwinąć szczegóły obliczeń. Możesz wydrukować tę stronę lub zapisać ją jako PDF.
         </p>
       </div>

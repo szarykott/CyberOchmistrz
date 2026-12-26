@@ -21,7 +21,7 @@ import type { CrewMember } from '../crew'
  *
  * For this solution Dinic's was chosen (something simpler could also work liked Edmonds-Karp, but I figured it after this was built and tested ... so ╰(*°▽°*)╯)
  */
-export class CrewRecipeAllocationChecker {
+export class CrewRecipeAllocationChecker<Resource extends { crewCount: number } = CruiseDayRecipe> {
   // Node layout:
   //   0                          = source
   //   1..crewMembers             = member nodes (M = crewMembers)
@@ -32,7 +32,7 @@ export class CrewRecipeAllocationChecker {
   private readonly source = 0;
   private readonly sink;
 
-  constructor(private people: readonly CrewMember[], private resources: readonly CruiseDayRecipe[], compatibilityPredicate: (arg1: CrewMember, arg2: CruiseDayRecipe) => boolean) {
+  constructor(private people: readonly CrewMember[], private resources: readonly Resource[], compatibilityPredicate: (arg1: CrewMember, arg2: Resource) => boolean) {
     const domainNodes = people.length + resources.length;
     const sinkAndSource = 2;
 
@@ -53,7 +53,7 @@ export class CrewRecipeAllocationChecker {
     }
   }
 
-  addCompatibleEdges(predicate: (arg1: CrewMember, arg2: CruiseDayRecipe) => boolean) {
+  addCompatibleEdges(predicate: (arg1: CrewMember, arg2: Resource) => boolean) {
     for (let i = 0; i < this.people.length; i++) {
       const member = this.people[i];
       for (let j = 0; j < this.resources.length; j++) {

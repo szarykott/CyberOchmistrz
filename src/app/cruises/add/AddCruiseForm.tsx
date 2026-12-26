@@ -1,6 +1,6 @@
 'use client';
 
-import { useCookbook } from '@/app/cookbook/CookbookProvider';
+
 import { useState } from 'react';
 import { cruiseRepository } from '../../../data/cruiseRepository';
 import { useRouter } from 'next/navigation';
@@ -9,7 +9,7 @@ import { Cruise } from '../../../model/cruise'
 import CrewEditor from '../forms/CrewEditor';
 
 export default function AddCruiseForm() {
-  const { book: { catalog: supplyCatalog } } = useCookbook();
+
   const router = useRouter();
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -97,7 +97,7 @@ export default function AddCruiseForm() {
     setIsSaving(true);
     setSaveError('');
     try {
-      await cruiseRepository.save(newCruise.captureSupplies(supplyCatalog));
+      await cruiseRepository.save(newCruise);
       router.push('/cruises');
     } catch {
       setSaveError('Nie udało się zapisać rejsu');

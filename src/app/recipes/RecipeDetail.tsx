@@ -1,6 +1,7 @@
 "use client";
 
 import { useCookbook } from '@/app/cookbook/CookbookProvider';
+import { variantSummary } from '@/utils/variantSummary';
 import StarRating from '@/components/StarRating';
 import { declineUnit } from '@/utils/polishDeclension';
 import { Recipie } from '@/model/cookbook/recipe';
@@ -83,7 +84,7 @@ export default function RecipeDetail({ dish: recipie }: RecipeDetailProps) {
     }
     acc[ingredient.category].push(ingredient);
     return acc;
-  }, {} as Record<string, typeof recipieIngredients>);
+  }, Object.create(null) as Record<string, typeof recipieIngredients>);
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-white dark:bg-gray-800">
@@ -112,6 +113,7 @@ export default function RecipeDetail({ dish: recipie }: RecipeDetailProps) {
 
         <div className="mb-5 md:mb-6">
           <h3 className="text-md md:text-lg font-medium mb-2">Składniki</h3>
+          {recipie.variants.map(({ name }) => <p key={name} className="mb-2 text-sm"><strong>{name}</strong> · {variantSummary(recipie, supplyCatalog, name)}</p>)}
           {Object.entries(ingredientsByCategory).map(([category, ingredients]) => (
             <div key={category} className="mb-3 md:mb-4">
               <h4 className="text-sm md:text-md font-medium my-2 text-muted-dark capitalize">{category}</h4>

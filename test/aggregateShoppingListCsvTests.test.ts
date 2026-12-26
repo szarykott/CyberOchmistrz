@@ -15,6 +15,7 @@ describe('generateShoppingListCSV', () => {
   const createMockAggregatedItem = (supply: Supply, amount: number): AggregatedItem => ({
     supply,
     amount,
+    purchase: { amount, unit: supply.unit, approximate: false },
     sources: []
   });
 

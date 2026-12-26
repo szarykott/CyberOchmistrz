@@ -1,6 +1,6 @@
 'use client';
 
-import { migrateImportedCruise } from '@/app/cookbook/CookbookProvider';
+
 import { useState, useEffect, useRef } from 'react';
 import { cruiseRepository } from '../../data/cruiseRepository';
 import Link from 'next/link';
@@ -39,8 +39,8 @@ export default function CruiseList() {
     e.target.value = '';
     setIsImporting(true);
     try {
-      const imported = await cruiseRepository.importFromFile(file);
-      const cruise = await migrateImportedCruise(imported);
+      const cruise = await cruiseRepository.importFromFile(file);
+
       const existing = await cruiseRepository.getById(cruise.id);
       if (existing) {
         const confirmed = window.confirm('Rejs o tej nazwie już istnieje. Nadpisać?');

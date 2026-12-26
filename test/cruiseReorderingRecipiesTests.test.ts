@@ -21,9 +21,9 @@ describe('CruiseReorderingRecipiesTests', () => {
 
       const recipes = updatedCruise.mealPlan.days[0].recipes;
       expect(recipes).toHaveLength(3);
-      expect(recipes[0].originalRecipeId).toBe('recipe-2');
-      expect(recipes[1].originalRecipeId).toBe('recipe-3');
-      expect(recipes[2].originalRecipeId).toBe('recipe-1');
+      expect(recipes[0].originalRecipeId).toBe('recipe 2');
+      expect(recipes[1].originalRecipeId).toBe('recipe 3');
+      expect(recipes[2].originalRecipeId).toBe('recipe 1');
     });
 
   });

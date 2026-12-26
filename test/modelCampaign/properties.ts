@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import { Cruise, CruiseDayRecipe } from '../../src/model/cruise';
 import { Crew, CrewMember, Diet } from '../../src/model/cruise/crew';
-import { Recipie, MealType, RecipieData } from '../../src/model/cookbook/recipe';
+import { Cookbook, Recipie, MealType, RecipieData, newCookbookId, normalizeName } from '../../src/model/cookbook';
 import { canEat, getMealCoverage } from '../../src/model/cruise/mealPlan/cruiseDietCoverage';
 import { CrewRecipeAllocationChecker } from '../../src/model/cruise/mealPlan/maxFlow';
 
@@ -32,17 +32,43 @@ const crewArbitrary = fc.array(fc.record({
 const supplyArbitrary = fc.record({
   id: fc.constantFrom(...ids), amount, isPerPerson: fc.boolean(), isPerDay: fc.boolean(),
 });
+const testProducts = ids.map(id => ({
+  id: normalizeName(id), name: id, dimension: 'mass', unit: 'g', category: 'food',
+  isIngredient: true, isVegan: false, isVegetarian: false,
+}));
+function generatedBook(recipies: readonly RecipieData[]) {
+  return new Cookbook({
+    version: 2, cookbookId: newCookbookId(), name: 'Generated', author: '',
+    supplies: testProducts,
+    recipies: recipies.map((recipe, index) => {
+      const name = `Dish ${index} ${recipe.name}`;
+      const ingredients = [...new Map(recipe.ingredients.map(item => [item.id, item])).values()];
+      return {
+        ...recipe, id: normalizeName(name), name,
+        instructions: ['Cook', ...recipe.instructions.filter(step => step.trim())],
+        mealType: recipe.mealType.length ? recipe.mealType : [MealType.DINNER],
+        ingredients: ingredients.map(item => ({ ...item, amount: item.amount + 1, unit: 'g' })),
+      };
+    }),
+  });
+}
 export const cruiseArbitrary = fc.record({
   crew: crewArbitrary,
   days: fc.array(fc.array(fc.record({
-    recipe: recipeArbitrary.map(Recipie.fromData),
+    recipe: recipeArbitrary,
     crewCount: fc.integer({ min: 0, max: 12 }), mealSlot: fc.constantFrom(...slots),
   }), { maxLength: MAX_RECIPES }), { maxLength: 5 }),
-  supplies: fc.array(supplyArbitrary, { maxLength: 8 }),
-}).map(({ crew, days, supplies }) => Cruise.createNew('Generated cruise', days.length, crew,
-  days.map((recipes, i) => ({ dayNumber: i + 1, recipes: recipes.map(entry => ({
-    ...entry, originalRecipeId: entry.recipe.id,
-  })) })), supplies));
+  supplies: fc.uniqueArray(supplyArbitrary, { maxLength: 8, selector: row => JSON.stringify([row.id, row.isPerDay, row.isPerPerson]) }),
+}).map(({ crew, days, supplies }) => {
+  const book = generatedBook(days.flat().map(entry => entry.recipe));
+  let index = 0;
+  const planned = days.map((recipes, i) => ({ dayNumber: i + 1, recipes: recipes.map(entry => {
+    const recipe = book.recipies[index++];
+    return { ...entry, originalRecipeId: recipe.id, recipe };
+  }) }));
+  const members = index || supplies.length ? crew : crew.map(member => ({ ...member, excludedSupplies: [] }));
+  return Cruise.createNew('Generated cruise', days.length, members, planned, supplies, undefined, book);
+});
 
 export function checkRestoration(input: unknown): void {
   const before = JSON.stringify(input);
@@ -83,7 +109,7 @@ export function checkShopping(cruise: Cruise): void {
     add(item.id, total);
   }
   const totals = (value: Cruise) => {
-    const entries = Object.values(value.shoppingList.aggregate(supplyCatalog)).flat();
+    const entries = Object.values(value.shoppingList.aggregate(value.catalog)).flat();
     assert.equal(new Set(entries.map(item => item.supply.id)).size, entries.length);
     return new Map(entries.map(item => [item.supply.id, item.amount]));
   };
@@ -151,9 +177,12 @@ function expectedCanEat(member: CrewMember, recipe: RecipieData): boolean {
 
 interface CommandModel { count: number }
 interface CommandReal { cruise: Cruise }
-type Operation = 'add' | 'remove' | 'move' | 'edit' | 'portions' | 'duration' | 'crew';
+const commandBook = generatedBook(ids.map(id => ({
+  name: id, id, description: '', difficulty: 1, instructions: [], mealType: [], ingredients: [{ id, amount: 1 }],
+})));
+type Operation = 'add' | 'remove' | 'move' | 'portions' | 'duration' | 'crew';
 class CruiseCommand implements fc.Command<CommandModel, CommandReal> {
-  constructor(readonly operation: Operation, readonly index: number, readonly value: number, readonly recipe: RecipieData) {}
+  constructor(readonly operation: Operation, readonly index: number, readonly value: number) {}
   check(model: Readonly<CommandModel>): boolean {
     return ['add', 'duration', 'crew'].includes(this.operation) || model.count > 0;
   }
@@ -165,12 +194,14 @@ class CruiseCommand implements fc.Command<CommandModel, CommandReal> {
     const day = this.value % previous.mealPlan.days.length + 1;
     const slot = slots[this.index % slots.length];
     switch (this.operation) {
-      case 'add':
-        real.cruise = previous.updateMealPlan(plan => plan.addRecipe({ day, slot, recipe: Recipie.fromData(this.recipe), portions: this.value }));
-        assert.deepEqual(json(real.cruise.mealPlan.getRecipeAssignments({ day, slot }).at(-1)?.recipe), json(this.recipe));
+      case 'add': {
+        const recipe = commandBook.recipies[this.index % commandBook.recipies.length];
+        real.cruise = previous.updateMealPlan(plan => plan.addRecipe({ day, slot, recipe, portions: this.value }), commandBook);
+        assert.deepEqual(json(real.cruise.mealPlan.getRecipeAssignments({ day, slot }).at(-1)?.recipe), json(recipe));
         assert.equal(real.cruise.mealPlan.getRecipeAssignments({ day, slot }).at(-1)?.portions, this.value);
         model.count++;
         break;
+      }
       case 'remove':
         real.cruise = previous.updateMealPlan(plan => plan.removeRecipe({ assignment }));
         model.count--;
@@ -179,10 +210,6 @@ class CruiseCommand implements fc.Command<CommandModel, CommandReal> {
       case 'move':
         real.cruise = previous.updateMealPlan(plan => plan.moveRecipe({ assignment, to: { day, slot } }));
         assert.ok(real.cruise.mealPlan.getRecipeAssignments({ day, slot }).some(item => item.key === assignment.key));
-        break;
-      case 'edit':
-        real.cruise = previous.updateMealPlan(plan => plan.editAssignedRecipe({ assignment, changes: { name: this.recipe.name } }));
-        assert.equal(real.cruise.mealPlan.days.flatMap(item => item.recipes).find(item => item.assignmentId === assignment.key)?.recipe.name, this.recipe.name);
         break;
       case 'portions':
         real.cruise = previous.updateMealPlan(plan => plan.changePortions({ assignment, portions: this.value }));
@@ -216,8 +243,8 @@ class CruiseCommand implements fc.Command<CommandModel, CommandReal> {
   toString(): string { return JSON.stringify(this); }
 }
 const commandArbitrary = fc.tuple(
-  fc.constantFrom<Operation>('add', 'remove', 'move', 'edit', 'portions', 'duration', 'crew'),
-  fc.nat({ max: 20 }), fc.nat({ max: 12 }), recipeArbitrary,
+  fc.constantFrom<Operation>('add', 'remove', 'move', 'portions', 'duration', 'crew'),
+  fc.nat({ max: 20 }), fc.nat({ max: 12 }),
 ).map(args => new CruiseCommand(...args));
 
 export const properties = {

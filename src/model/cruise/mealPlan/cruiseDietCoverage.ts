@@ -1,8 +1,8 @@
-import type { SupplyCatalog } from "../../cookbook/supply";
+import { portionGroups } from "./index";
 import type { CrewMember, Diet } from "../crew";
 import { CrewRecipeAllocationChecker } from "./maxFlow";
 import type { Cruise, CruiseDayRecipe } from "..";
-import { MealType, type Recipie } from "../../cookbook/recipe";
+import { MealType, type SupplyCatalog, type Recipie } from "../../cookbook";
 
 // ---------------------------------------------------------------------------
 // Report types
@@ -83,14 +83,15 @@ export function getMealCoverage(
   supplyCatalog: SupplyCatalog,
 ): MealCoverage {
   const totalNeeded = members.length;
-  const totalPortions = slotRecipes.reduce((s, r) => s + r.crewCount, 0);
+  const groups = slotRecipes.flatMap(portionGroups);
+  const totalPortions = groups.reduce((s, r) => s + r.crewCount, 0);
 
   if (members.length === 0) {
     return defaultMealCoverage(mealSlot, totalPortions);
   }
 
-  const allocationChecker = new CrewRecipeAllocationChecker(members, slotRecipes, (member, recipe) =>
-    canEat(member, recipe.recipe, supplyCatalog)
+  const allocationChecker = new CrewRecipeAllocationChecker(members, groups, (member, group) =>
+    canEat(member, group, supplyCatalog)
   );
 
   const unfed = allocationChecker.getUnfedCrewMembers();
@@ -100,14 +101,15 @@ export function getMealCoverage(
     totalPortions,
     totalNeeded,
     unfed,
-    forbiddenIngredientCounts: getForbiddenIngredientCounts(unfed, slotRecipes.map(r => r.recipe)),
+    forbiddenIngredientCounts: getForbiddenIngredientCounts(unfed, groups),
     surplus: Math.max(0, totalPortions - totalNeeded),
   };
 }
 
-export function canEat(member: CrewMember, recipe: Recipie, supplyCatalog: SupplyCatalog): boolean {
+export function canEat(member: CrewMember, recipe: Pick<Recipie, 'ingredients'>, supplyCatalog: SupplyCatalog): boolean {
+  const flag = member.diet === 'vegan' ? 'isVegan' : 'isVegetarian';
   return (member.diet === "omnivore" ||
-    recipe.matchesDiet(member.diet, supplyCatalog.getIngredientById)) &&
+    (recipe.ingredients.length > 0 && recipe.ingredients.every(item => supplyCatalog.getIngredientById(item.id)?.[flag]))) &&
     !recipe.ingredients.some(ing => member.excludedSupplies?.includes(ing.id));
 }
 
@@ -128,9 +130,9 @@ function defaultMealCoverage(mealSlot: MealType, totalPortions: number): MealCov
 
 function getForbiddenIngredientCounts(
   unfed: CrewMember[],
-  slotRecipes: Recipie[],
+  slotRecipes: Pick<Recipie, 'ingredients'>[],
 ): Record<string, number> {
-  const counts: Record<string, number> = {};
+  const counts: Record<string, number> = Object.create(null);
   const slotIngredientIds = new Set(slotRecipes.flatMap(r => r.ingredients.map(i => i.id)));
   for (const member of unfed) {
     for (const id of member.excludedSupplies ?? []) {

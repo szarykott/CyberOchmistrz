@@ -1,7 +1,6 @@
 import { Crew } from "../src/model/cruise/crew";
-import { Recipie } from "../src/model/cookbook/recipe";
 import { MealType } from '../src/model/cookbook/recipe';
-import { makeCrewMembers, createTestRecipe } from './cruiseTestHarness';
+import { makeCrewMembers, createTestRecipe, makeTestBook } from './cruiseTestHarness';
 import { Cruise } from '@/model/cruise';
 
 describe('cruise edit functionality', () => {
@@ -60,9 +59,10 @@ describe('cruise edit functionality', () => {
       const recipe1 = createTestRecipe('recipe1', 'Recipe 1');
       const recipe2 = createTestRecipe('recipe2', 'Recipe 2');
 
+      const book = makeTestBook([recipe1, recipe2]);
       cruise = cruise
-        .updateMealPlan(plan => plan.addRecipe({ day: 4, recipe: Recipie.fromData(recipe1), portions: 4, slot: MealType.DINNER }))
-        .updateMealPlan(plan => plan.addRecipe({ day: 5, recipe: Recipie.fromData(recipe2), portions: 4, slot: MealType.DINNER }));
+        .updateMealPlan(plan => plan.addRecipe({ day: 4, recipe: book.recipies[0], portions: 4, slot: MealType.DINNER }), book)
+        .updateMealPlan(plan => plan.addRecipe({ day: 5, recipe: book.recipies[1], portions: 4, slot: MealType.DINNER }), book);
 
       const result = cruise.willLengthReductionRemoveRecipes(3);
       expect(result).toBe(true);

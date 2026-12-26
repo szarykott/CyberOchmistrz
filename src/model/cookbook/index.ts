@@ -1,45 +1,135 @@
+import { newId as newCookbookId } from '../../utils/uuid';
+import { sha256 } from '@noble/hashes/sha2';
+import { bytesToHex } from '@noble/hashes/utils';
 import { z } from 'zod';
-import { MealType, Recipie, RecipieData } from './recipe';
-import { SupplyCatalog, SupplyData } from './supply';
+import { normalizeName } from './names';
+import { MealType, Recipie } from './recipe';
+import { SupplyCatalog } from './supply';
+import { compatibleUnits, dimensionOf } from './units';
 
-export const normalizeName = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pl');
+export * from './names';
+export * from './recipe';
+export * from './supply';
+export * from './units';
+export { findCandidates } from './productMatching';
 
-const required = z.string().regex(/\S/);
-const entry = { id: required, name: required };
+const uuid = z.uuid();
+export const isCookbookId = (value: string) => uuid.safeParse(value).success;
+
+export { newCookbookId };
+
+const required = z.string().trim().min(1);
+const name = required.transform(text => text.replace(/\s+/g, ' '));
+const id = required.transform(normalizeName);
+const entry = { id, name };
+const quantity = z.object({ amount: z.number().positive(), unit: required });
+
 export const supplySchema = z.object({
-  ...entry, unit: required, category: required, description: z.string().optional(),
+  ...entry,
+  unit: required,
+  dimension: z.enum(['mass', 'volume', 'count']),
+  purchaseUnit: required.optional(),
+  purchase: quantity.extend({ culinaryAmount: z.number().positive(), culinaryUnit: required }).optional(),
+  category: required, description: z.string().optional(),
   defaultAmount: z.number().positive().optional(),
   isIngredient: z.boolean(), isVegan: z.boolean().optional(), isVegetarian: z.boolean().optional()
-}).refine(item => !item.isIngredient || (item.isVegan !== undefined && item.isVegetarian !== undefined),
-  { path: ['isVegetarian'] });
+}).superRefine((item, ctx) => {
+  if (dimensionOf(item.unit) !== item.dimension) {
+    ctx.addIssue({ code: 'custom', path: ['unit'], message: 'Jednostka nie pasuje do wielkości produktu.' });
+  }
+  if (item.purchaseUnit && !compatibleUnits(item.unit, item.purchaseUnit)) {
+    ctx.addIssue({ code: 'custom', path: ['purchaseUnit'], message: 'Podaj proporcję zakupu.' });
+  }
+  if (item.purchase) {
+    if (compatibleUnits(item.unit, item.purchase.unit)) {
+      ctx.addIssue({ code: 'custom', path: ['purchase'], message: 'Dla zgodnych jednostek zastosuj dokładne przeliczenie bez proporcji.' });
+    }
+    if (item.purchaseUnit) {
+      ctx.addIssue({ code: 'custom', path: ['purchaseUnit'], message: 'Podaj jednostkę zakupu tylko w proporcji.' });
+    }
+    if (!compatibleUnits(item.unit, item.purchase.culinaryUnit)) {
+      ctx.addIssue({ code: 'custom', path: ['purchase', 'culinaryUnit'], message: 'Niezgodna jednostka kulinarna.' });
+    }
+  }
+  if (item.isIngredient && (item.isVegan === undefined || item.isVegetarian === undefined)) {
+    ctx.addIssue({ code: 'custom', path: ['isVegetarian'], message: 'Podaj obie flagi dietetyczne.' });
+  }
+  if (item.isVegan && !item.isVegetarian) {
+    ctx.addIssue({ code: 'custom', path: ['isVegan'], message: 'Składnik wegański musi być wegetariański.' });
+  }
+});
 
-const recipieSchema = z.object({
+const ingredient = quantity.extend({ id });
+const change = z.object({ originalId: id.optional(), ingredient: ingredient.optional() })
+  .refine(value => value.originalId || value.ingredient, 'Wybierz przynajmniej jeden składnik.');
+
+export const recipieSchema = z.object({
   ...entry, description: z.string(), developedBy: z.string().optional(),
   modifiedBy: z.array(required).optional(), difficulty: z.number().int().min(1).max(5),
   instructions: z.array(required).min(1), mealType: z.array(z.enum(MealType)).min(1),
-  ingredients: z.array(z.object({ id: required, amount: z.number().positive() })).min(1)
+  ingredients: z.array(ingredient).min(1),
+  variants: z.array(z.object({ name, changes: z.array(change).min(1) })).default([])
 });
 
 const schema = z.object({
-  version: z.literal(1), name: required, author: z.string(),
+  version: z.literal(2), cookbookId: uuid, name, author: z.string().trim(),
   supplies: z.array(supplySchema), recipies: z.array(recipieSchema)
 });
 
-function checkUnique(items: readonly { id: string; name: string }[]) {
-  const ids = new Set<string>();
+function checkUnique(items: readonly { name: string }[]) {
   const names = new Set<string>();
-  for (const { id, name } of items) {
-    if (ids.has(id) || names.has(normalizeName(name))) throw new Error('Powtórzona nazwa lub identyfikator: ' + name);
-    ids.add(id);
-    names.add(normalizeName(name));
+  for (const { name } of items) {
+    const key = normalizeName(name);
+    if (names.has(key)) throw new Error('Powtórzona nazwa: ' + name);
+    names.add(key);
   }
 }
 
-function upsert<T extends { id: string }>(items: readonly T[], item: T) {
-  return items.some(x => x.id === item.id) ? items.map(x => x.id === item.id ? item : x) : [...items, item];
+export function validateRecipie(recipie: Recipie, catalog: SupplyCatalog): void {
+  const validateIngredients = (ingredients: Recipie['ingredients']) => {
+    if (!ingredients.length) throw new Error(`Brak składników w przepisie „${recipie.name}”.`);
+    for (const { id, unit } of ingredients) {
+      const item = catalog.getIngredientById(id);
+      if (!item) throw new Error(`Brak składnika ${id} w przepisie „${recipie.name}”.`);
+      if (!unit || !compatibleUnits(item.unit, unit)) {
+        throw new Error(`Niezgodna jednostka składnika „${item.name}” w przepisie „${recipie.name}”.`);
+      }
+    }
+  };
+  validateIngredients(recipie.ingredients);
+  const base = new Set(recipie.ingredients.map(item => item.id));
+  if (base.size !== recipie.ingredients.length) throw new Error(`Powtórzony składnik w przepisie „${recipie.name}”.`);
+  checkUnique(recipie.variants);
+  for (const variant of recipie.variants) {
+    const available = new Set(base);
+    for (const { originalId } of variant.changes) {
+      if (originalId && !available.delete(originalId)) {
+        throw new Error(`Brak składnika bazowego lub powtórzona zmiana: ${originalId} w wariancie „${variant.name}”.`);
+      }
+    }
+    validateIngredients(recipie.ingredientsForVariant(variant.name));
+  }
+}
+
+// Zod constructs each object in schema field order. Ignore workbook identity,
+// formatting and row order of named entries. Preserve the order of instructions.
+function contentHash({ name, author, supplies, recipies }: z.infer<typeof schema>): string {
+  function byName<T extends { name: string }>(items: T[]) {
+    return items.map(item => ({ ...item, name: normalizeName(item.name) }))
+      .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+  }
+  return bytesToHex(sha256(JSON.stringify({
+    name, author,
+    supplies: byName(supplies),
+    recipies: byName(recipies).map(item => ({
+      ...item, mealType: [...item.mealType].sort(), variants: byName(item.variants)
+    }))
+  })));
 }
 
 export class Cookbook {
+  readonly cookbookId: string;
+  readonly cookbookHash: string;
   readonly name: string;
   readonly author: string;
   readonly catalog: SupplyCatalog;
@@ -47,54 +137,33 @@ export class Cookbook {
 
   constructor(input: unknown) {
     const result = schema.safeParse(input);
-    if (!result.success) throw new Error('Nieprawidłowe dane książki: ' + result.error.issues[0].path.join('.'));
-    const { name, author, supplies, recipies } = result.data;
+    if (!result.success) {
+      const issue = result.error.issues[0];
+      throw new Error(`Nieprawidłowe dane książki: ${issue.path.join('.')}.` +
+        (issue.code === 'custom' ? ' ' + issue.message : ''));
+    }
+    const { cookbookId, name, author, supplies, recipies } = result.data;
     checkUnique(supplies);
     checkUnique(recipies);
+    for (const item of [...supplies, ...recipies]) {
+      if (item.id !== normalizeName(item.name)) throw new Error('Identyfikator nie odpowiada nazwie: ' + item.name);
+    }
+    this.cookbookId = cookbookId.toLowerCase();
     this.name = name;
     this.author = author;
     this.catalog = new SupplyCatalog(supplies);
-    for (const recipie of recipies) {
-      for (const { id } of recipie.ingredients) {
-        if (!this.catalog.getIngredientById(id)) throw new Error(`Brak składnika ${id} w przepisie „${recipie.name}”.`);
-      }
-    }
     this.recipies = Object.freeze(recipies.map(Recipie.fromData));
+    for (const recipie of this.recipies) validateRecipie(recipie, this.catalog);
+    this.cookbookHash = contentHash(result.data);
     Object.freeze(this);
   }
 
-  static empty(name: string, author = '') {
-    return new Cookbook({ version: 1, name, author, supplies: [], recipies: [] });
+  static empty(name: string, author = '', cookbookId = newCookbookId()) {
+    return new Cookbook({ version: 2, cookbookId, name, author, supplies: [], recipies: [] });
   }
 
   toJSON() {
-    return { version: 1, name: this.name, author: this.author,
+    return { version: 2, cookbookId: this.cookbookId, name: this.name, author: this.author,
       supplies: this.catalog.all.map(item => item.toData()), recipies: this.recipies.map(item => item.toJSON()) };
-  }
-
-  withMetadata(name: string, author: string) {
-    return new Cookbook({ ...this.toJSON(), name, author });
-  }
-
-  withSupply(item: SupplyData) {
-    const data = this.toJSON();
-    return new Cookbook({ ...data, supplies: upsert(data.supplies, item) });
-  }
-
-  withRecipie(item: RecipieData) {
-    const data = this.toJSON();
-    return new Cookbook({ ...data, recipies: upsert(data.recipies, item) });
-  }
-
-  withoutRecipie(id: string) {
-    const data = this.toJSON();
-    return new Cookbook({ ...data, recipies: data.recipies.filter(item => item.id !== id) });
-  }
-
-  withoutSupply(id: string, replacement?: string) {
-    const data = this.toJSON();
-    return new Cookbook({ ...data, supplies: data.supplies.filter(item => item.id !== id),
-      recipies: data.recipies.map(item => ({ ...item, ingredients: item.ingredients.map(amount =>
-        amount.id === id && replacement ? { ...amount, id: replacement } : amount) })) });
   }
 }

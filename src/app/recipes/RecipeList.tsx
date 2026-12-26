@@ -14,6 +14,7 @@ interface RecipeListProps {
 
 interface RecipeListItemProps {
   recipie: Recipie;
+  matchingVariants: string[];
   isSelected: boolean;
   isVegetarian: boolean;
   isVegan: boolean;
@@ -21,7 +22,7 @@ interface RecipeListItemProps {
   onSelect: () => void;
 }
 
-function RecipeListItem({ recipie, isSelected, isVegetarian, isVegan, isDraggable, onSelect }: RecipeListItemProps) {
+function RecipeListItem({ recipie, matchingVariants, isSelected, isVegetarian, isVegan, isDraggable, onSelect }: RecipeListItemProps) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `catalog-${recipie.id}`,
     data: {
@@ -56,6 +57,7 @@ function RecipeListItem({ recipie, isSelected, isVegetarian, isVegan, isDraggabl
           </div>
         </div>
       </div>
+      {matchingVariants.length > 0 && <p className="text-sm">Pasujące warianty: {matchingVariants.join(', ')}</p>}
       <p className="recipe-description">{recipie.description}</p>
       <div className="recipe-types">
         <p className="recipe-types-text">{recipie.mealType.join(', ')}</p>
@@ -77,42 +79,20 @@ function DietBadge({ isVegetarian, isVegan }: { isVegetarian: boolean; isVegan: 
 }
 
 export default function RecipeList({ onSelectRecipie, selectedRecipieId, isDraggable = false }: RecipeListProps) {
-  const { book: { catalog: supplyCatalog } } = useCookbook();
-  const allRecipies = useCookbook().book.recipies.slice();
-  const [filteredRecipies, setFilteredRecipies] = useState<Recipie[]>(allRecipies);
+  const { book: { catalog: supplyCatalog, recipies } } = useCookbook();
   const [filterType, setFilterType] = useState<string>('wszystkie');
   const [filterDiet, setFilterDiet] = useState<'all' | 'vegetarian' | 'vegan'>('all');
   const [showFilters, setShowFilters] = useState(false);
 
   const uniqueMealTypes = ['wszystkie', ...Object.values(MealType)];
 
-  const handleFilterChange = (type: string) => {
-    setFilterType(type);
-    applyFilters(type, filterDiet);
-  };
-
-  const handleDietFilterChange = (diet: 'all' | 'vegetarian' | 'vegan') => {
-    setFilterDiet(diet);
-    applyFilters(filterType, diet);
-  };
-
-  const applyFilters = (mealType: string, diet: 'all' | 'vegetarian' | 'vegan') => {
-    let filtered = allRecipies;
-
-    // Apply meal type filter
-    if (mealType !== 'wszystkie') {
-      filtered = filtered.filter(recipie => recipie.mealType.includes(mealType as MealType));
-    }
-
-    // Apply dietary filter
-    if (diet === 'vegetarian') {
-      filtered = filtered.filter(recipie => recipie.matchesDiet('vegetarian', supplyCatalog.getIngredientById) || recipie.matchesDiet('vegan', supplyCatalog.getIngredientById));
-    } else if (diet === 'vegan') {
-      filtered = filtered.filter(recipie => recipie.matchesDiet('vegan', supplyCatalog.getIngredientById));
-    }
-
-    setFilteredRecipies(filtered);
-  };
+  const filteredRecipies = recipies.flatMap(recipie => {
+    if (filterType !== 'wszystkie' && !recipie.mealType.includes(filterType as MealType)) return [];
+    if (filterDiet === 'all') return [{ recipie, matchingVariants: [] as string[] }];
+    const matches = (name?: string) => recipie.matchesDiet(filterDiet, supplyCatalog.getIngredientById, name);
+    const matchingVariants = recipie.variants.map(item => item.name).filter(name => matches(name));
+    return matches() || matchingVariants.length ? [{ recipie, matchingVariants }] : [];
+  });
 
   const toggleFilters = () => {
     setShowFilters(!showFilters);
@@ -136,7 +116,7 @@ export default function RecipeList({ onSelectRecipie, selectedRecipieId, isDragg
             {uniqueMealTypes.map(type => (
               <button
                 key={type}
-                onClick={() => handleFilterChange(type)}
+                onClick={() => setFilterType(type)}
                 className={`btn-filter ${
                   filterType === type
                     ? 'btn-filter-active'
@@ -150,7 +130,7 @@ export default function RecipeList({ onSelectRecipie, selectedRecipieId, isDragg
 
           <div className="flex flex-wrap gap-2">
             <button
-              onClick={() => handleDietFilterChange('all')}
+              onClick={() => setFilterDiet('all')}
               className={`btn-filter ${
                 filterDiet === 'all'
                   ? 'btn-filter-active-green'
@@ -160,7 +140,7 @@ export default function RecipeList({ onSelectRecipie, selectedRecipieId, isDragg
               Wszystkie
             </button>
             <button
-              onClick={() => handleDietFilterChange('vegetarian')}
+              onClick={() => setFilterDiet('vegetarian')}
               className={`btn-filter ${
                 filterDiet === 'vegetarian'
                   ? 'btn-filter-active-green'
@@ -170,7 +150,7 @@ export default function RecipeList({ onSelectRecipie, selectedRecipieId, isDragg
               Wegetariańskie
             </button>
             <button
-              onClick={() => handleDietFilterChange('vegan')}
+              onClick={() => setFilterDiet('vegan')}
               className={`btn-filter ${
                 filterDiet === 'vegan'
                   ? 'btn-filter-active-green'
@@ -190,7 +170,7 @@ export default function RecipeList({ onSelectRecipie, selectedRecipieId, isDragg
           </div>
         ) : (
           <ul className="space-y-2">
-            {filteredRecipies.map(recipie => {
+            {filteredRecipies.map(({ recipie, matchingVariants }) => {
               const isVegetarian = recipie.matchesDiet('vegetarian', supplyCatalog.getIngredientById);
               const isVegan = recipie.matchesDiet('vegan', supplyCatalog.getIngredientById);
 
@@ -198,6 +178,7 @@ export default function RecipeList({ onSelectRecipie, selectedRecipieId, isDragg
                 <RecipeListItem
                   key={recipie.id}
                   recipie={recipie}
+                  matchingVariants={matchingVariants}
                   isSelected={selectedRecipieId === recipie.id}
                   isVegetarian={isVegetarian}
                   isVegan={isVegan}

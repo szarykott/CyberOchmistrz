@@ -4,7 +4,7 @@ import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import { useState, useEffect } from 'react';
 import { generateMarkdown } from '../../../utils/markdownExport';
 import RecipeList from '@/app/recipes/RecipeList';
-import RecipeIngredientEditor from './RecipeIngredientEditor';
+
 import DroppableRecipieContainer from './DroppableRecipieContainer';
 import {
   CollisionDetection,
@@ -28,10 +28,25 @@ import { useCruise } from '@/app/cruises/CruiseProvider';
 
 export default function CruiseMenuTab() {
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
-  const { book } = useCookbook();
+  const { book, available } = useCookbook();
   const { cruise, setCruise } = useCruise();
   const [mobileView, setMobileView] = useState<'days' | 'details' | 'recipes'>('days');
-  const [editingRecipe, setEditingRecipe] = useState<RecipeAssignment | null>(null);
+
+  const [slot, setSlot] = useState(MealType.DINNER);
+  const blocked = cruise.catalogError(available ? book : undefined);
+
+  async function addToSelectedMeal(recipe: RecipeAssignment['recipe']) {
+    if (selectedDay === null || blocked) return;
+    try {
+      await setCruise(current => current.updateMealPlan(plan => plan.addRecipe({
+        day: selectedDay, slot, recipe, portions: Math.max(1, current.crew.members.length),
+      }), book));
+      setMobileView('details');
+    } catch {
+      // Keep the list open for retry. The provider reports the save failure.
+    }
+  }
+
   const [activeRecipe, setActiveRecipe] = useState<RecipeAssignment['recipe'] | null>(null);
 
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -71,35 +86,11 @@ export default function CruiseMenuTab() {
     void setCruise(current => current.updateMealPlan(plan => plan.removeRecipe({ assignment })));
   };
 
-  const handleEditIngredients = (assignment: RecipeAssignment) => {
-    setEditingRecipe(assignment);
+  const handleCrewCountChange = (assignment: RecipeAssignment, portions: number, variant?: string) => {
+    void setCruise(current => current.updateMealPlan(plan => plan.changePortions({ assignment, portions, variant })));
   };
 
-  const handleCrewCountChange = (assignment: RecipeAssignment, portions: number) => {
-    void setCruise(current => current.updateMealPlan(plan => plan.changePortions({ assignment, portions })));
-  };
 
-  const handleSaveRecipeEdits = (
-    name: string,
-    ingredients: Array<{ id: string; amount: number }>,
-  ) => {
-    if (!editingRecipe) return;
-    const previous = editingRecipe.recipe;
-    const sameIngredients = ingredients.length === previous.ingredients.length && ingredients.every((item, i) =>
-      item.id === previous.ingredients[i].id && item.amount === previous.ingredients[i].amount
-    );
-    return setCruise(current => current.updateMealPlan(plan => plan.editAssignedRecipe({
-      assignment: editingRecipe,
-      changes: {
-        name: name === previous.name ? undefined : name,
-        ingredients: sameIngredients ? undefined : ingredients,
-      },
-    })));
-  };
-
-  const closeIngredientEditor = () => {
-    setEditingRecipe(null);
-  };
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id as string);
@@ -159,13 +150,13 @@ export default function CruiseMenuTab() {
 
       const recipeId: string = activeData.recipeId;
       const fullRecipe = book.recipies.find(item => item.id === recipeId);
-      if (!fullRecipe) return;
+      if (!fullRecipe || blocked) return;
 
       const destination = { day: targetDay, slot: targetSlot };
       void setCruise(current => current.updateMealPlan(plan => plan.addRecipe({
         ...destination, recipe: fullRecipe,
         portions: Math.max(1, current.crew.members.length),
-      })));
+      }), book));
       return;
     }
 
@@ -327,7 +318,7 @@ export default function CruiseMenuTab() {
                   recipes={selectedDayData.recipes}
                   getAssignments={(slot) => cruise.mealPlan.getRecipeAssignments({ day: selectedDay, slot })}
                   crewMembers={cruise.crew.members}
-                  onEditIngredients={handleEditIngredients}
+
                   onRemoveRecipe={handleRemoveRecipe}
                   onCrewCountChange={handleCrewCountChange}
                   isDragging={!!activeId}
@@ -363,7 +354,15 @@ export default function CruiseMenuTab() {
           )}
 
           {selectedDay !== null ? (
-            <RecipeList onSelectRecipie={() => undefined} selectedRecipieId={null} isDraggable />
+            blocked ? <p className="p-3">{blocked}</p> : <>
+              {mobileView === 'recipes' && <label className="block mb-3">
+                Dodaj do posiłku
+                <select className="input-field" value={slot} onChange={event => setSlot(event.target.value as MealType)}>
+                  {Object.values(MealType).map(type => <option key={type} value={type}>{type}</option>)}
+                </select>
+              </label>}
+              <RecipeList onSelectRecipie={addToSelectedMeal} selectedRecipieId={null} isDraggable={mobileView !== 'recipes'} />
+            </>
           ) : (
             <div className="flex flex-col items-center justify-center h-full text-muted-light">
               <p className="text-sm md:text-base">
@@ -379,13 +378,7 @@ export default function CruiseMenuTab() {
           )}
         </div>
 
-        {editingRecipe && (
-          <RecipeIngredientEditor
-            recipe={editingRecipe.recipe}
-            onSave={handleSaveRecipeEdits}
-            onClose={closeIngredientEditor}
-          />
-        )}
+
       </div>
 
       <DragOverlay

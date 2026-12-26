@@ -1,4 +1,4 @@
-import { normalizeName } from './index';
+import { normalizeName } from './names';
 import type { SupplyData } from './supply';
 
 const fold = (name: string) => normalizeName(name).normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ł', 'l');
@@ -58,14 +58,4 @@ export function findCandidates(item: Pick<SupplyData, 'name' | 'category'>, opti
     const rank = compare(target, key(product.name), fold(product.category) === fold(item.category));
     return rank === undefined ? [] : [{ product, rank, reason: reasons[rank] }];
   }).sort((a, b) => a.rank - b.rank || a.product.name.localeCompare(b.product.name, 'pl'));
-}
-
-export function suggestPairs(first: readonly SupplyData[], second: readonly SupplyData[]) {
-  const exact = (a: SupplyData, b: SupplyData) => a.id === b.id || normalizeName(a.name) === normalizeName(b.name);
-  // Reserve exact matches before proposing one-to-one pairs across the two sources.
-  const available = first.filter(a => !second.some(b => exact(a, b)));
-  return second.filter(b => !first.some(a => exact(a, b))).flatMap(item => {
-    const candidates = findCandidates(item, available);
-    return candidates.length ? [{ item, candidates }] : [];
-  });
 }

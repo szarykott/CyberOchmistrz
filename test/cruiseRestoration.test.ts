@@ -1,18 +1,12 @@
-import { getCruiseCoverage } from '../src/model/cruise/mealPlan/cruiseDietCoverage';
-import { SupplyCatalog } from '../src/model/cookbook/supply';
 import { Cruise } from '../src/model/cruise';
-import { MealType, Recipie } from '../src/model/cookbook/recipe';
+import { MealType } from '../src/model/cookbook/recipe';
 import { cruiseRepository, restoreCruise } from '../src/data/cruiseRepository';
-import { createTestRecipe, setupCruises, clearCruises, localStorageMock, makeCrewMembers } from './cruiseTestHarness';
+import { createTestRecipe, makeTestBook, clearCruises, localStorageMock, makeCrewMembers } from './cruiseTestHarness';
 
 describe('cruise restoration', () => {
-  const data = () => JSON.parse(JSON.stringify(Cruise.createNew('Trip', 1, makeCrewMembers(1), [{
-    dayNumber: 1,
-    recipes: [{ originalRecipeId: 'recipe', crewCount: 0, mealSlot: MealType.DINNER, recipe: Recipie.fromData({
-      id: 'recipe', name: 'Local snapshot', description: '', mealType: [MealType.DINNER],
-      difficulty: 1, instructions: [], ingredients: [{ id: 'unknown-ingredient', amount: 2 }],
-    }) }],
-  }])));
+  const book = makeTestBook([createTestRecipe('local snapshot', 'Local snapshot', [{ id: 'milk', amount: 2 }])]);
+  const data = () => JSON.parse(JSON.stringify(Cruise.createNew('Trip', 1, makeCrewMembers(1))
+    .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: book.recipies[0], portions: 0 }), book)));
   const file = (value: unknown) => ({ text: async () => JSON.stringify(value) }) as File;
 
   beforeEach(() => { clearCruises(); jest.clearAllMocks(); });
@@ -20,7 +14,6 @@ describe('cruise restoration', () => {
   it('should import a usable immutable model preserving snapshots and identities', async () => {
     const input = data();
     input.id = '1700000000000';
-    input.days[0].recipes[0].recipeData.ingredients[0].id = 'unknown-ingredient';
     const restored = await cruiseRepository.importFromFile(file(input));
     expect(restored).toBeInstanceOf(Cruise);
     expect(restored.rename('Changed').id).toBe(input.id);
@@ -29,11 +22,9 @@ describe('cruise restoration', () => {
     expect(Object.isFrozen(restored.mealPlan.days[0].recipes[0].recipe.ingredients)).toBe(true);
   });
 
-  it('should keep legacy assignment identities stable without writing storage', async () => {
+  it('should keep assignment identities stable without writing storage', async () => {
     const input = data();
-    delete input.additionalSupplies;
-    delete input.days[0].recipes[0].assignmentId;
-    localStorageMock.setItem('cyber-ochmistrz-cruises', JSON.stringify([input]));
+    localStorageMock.setItem('cyber-ochmistrz-cruises-v2', JSON.stringify([input]));
     jest.clearAllMocks();
     const first = (await cruiseRepository.getAll())[0];
     const second = (await cruiseRepository.getAll())[0];
@@ -51,63 +42,27 @@ describe('cruise restoration', () => {
     expect(Object.isFrozen(input.days)).toBe(false);
   });
 
-  it('should edit and persist a legacy record using the original wire fields', async () => {
-    const legacy = {
-      id: '1700000000000',
-      name: 'Trip',
-      dateCreated: '2026-01-01T00:00:00.000Z',
-      dateModified: '2026-01-01T00:00:00.000Z',
-      crewMembers: [{ id: 'anna', name: 'Anna', diet: 'omnivore', excludedSupplies: ['milk'] }],
-      days: [{
-        dayNumber: 1,
-        recipes: [{
-          originalRecipeId: 'catalog-id',
-          crewCount: 1,
-          mealSlot: MealType.DINNER,
-          recipeData: {
-            id: 'snapshot-id', name: 'Historical recipe', description: '', difficulty: 1,
-            mealType: [MealType.DINNER], instructions: [], ingredients: [{ id: 'milk', amount: 2 }],
-            modifiedBy: ['Anna'],
-          },
-        }],
-      }],
-    };
-    localStorageMock.setItem('cyber-ochmistrz-cruises', JSON.stringify([legacy]));
-    const cruise = (await cruiseRepository.getAll())[0];
-    const [assignment] = cruise.mealPlan.getRecipeAssignments({ day: 1, slot: MealType.DINNER });
-    const updated = cruise.updateMealPlan(plan => plan.changePortions({ assignment, portions: 2 }));
-    await cruiseRepository.save(updated);
-
-    const output = JSON.parse(JSON.stringify((await cruiseRepository.getAll())[0]));
-    expect(output).toEqual({
-      ...legacy,
-      dateModified: updated.dateModified,
-      additionalSupplies: [],
-      days: [{
-        dayNumber: 1,
-        recipes: [{ ...legacy.days[0].recipes[0], assignmentId: 'legacy:0:0', crewCount: 2 }],
-      }],
-    });
-    const serialized = updated.toJSON();
-    expect(Reflect.set(serialized.days[0].recipes[0].recipeData.ingredients[0], 'amount', 99)).toBe(false);
-    expect(Reflect.set(serialized.crewMembers[0].excludedSupplies!, 0, 'egg')).toBe(false);
-    expect(Reflect.set(serialized.days[0].recipes[0], 'crewCount', 99)).toBe(true);
-    expect(updated.mealPlan.getRecipeAssignments({ day: 1, slot: MealType.DINNER })[0].portions).toBe(2);
-    expect(JSON.parse(JSON.stringify(await cruiseRepository.importFromFile(file(output))))).toEqual(output);
-  });
-
-  it('should avoid collisions between existing and legacy assignment identities', () => {
-    const input = data();
-    const first = input.days[0].recipes[0];
-    delete first.assignmentId;
-    input.days[0].recipes.push({ ...first, assignmentId: 'legacy:0:0' });
-    const restored = restoreCruise(input);
-    const assignments = restored.mealPlan.getRecipeAssignments({ day: 1, slot: MealType.DINNER });
-    expect(assignments[0].key).not.toBe(assignments[1].key);
-    expect(assignments[1].key).toBe('legacy:0:0');
+  it('should ignore legacy storage, reject legacy files and reopen an unbound cruise', async () => {
+    const legacy = data();
+    delete legacy.version;
+    const oldKey = 'cyber-ochmistrz-cruises';
+    localStorageMock.setItem(oldKey, JSON.stringify([legacy]));
+    expect(await cruiseRepository.getAll()).toEqual([]);
+    await expect(cruiseRepository.importFromFile(file(legacy))).rejects.toThrow();
+    const unbound = Cruise.createNew('Trip', 1, makeCrewMembers(1));
+    await cruiseRepository.save(unbound);
+    expect((await cruiseRepository.getAll())[0].toJSON()).toEqual(unbound.toJSON());
+    expect(localStorageMock.getItem(oldKey)).toEqual(JSON.stringify([legacy]));
   });
 
   it.each([
+    ['missing assignment ID', (value: ReturnType<typeof data>) => { delete value.days[0].recipes[0].assignmentId; }],
+    ['missing cookbook hash', (value: ReturnType<typeof data>) => { delete value.cookbookHash; }],
+    ['invalid cookbook ID', (value: ReturnType<typeof data>) => { value.cookbookId = 'bad'; }],
+    ['missing product', (value: ReturnType<typeof data>) => { delete value.products; }],
+    ['invalid product dimension', (value: ReturnType<typeof data>) => { value.products[0].dimension = 'volume'; }],
+    ['unknown variant', (value: ReturnType<typeof data>) => { value.days[0].recipes[0].variantPortions = { missing: 1 }; }],
+    ['fractional portions', (value: ReturnType<typeof data>) => { value.days[0].recipes[0].crewCount = 1.5; }],
     ['missing days', (value: ReturnType<typeof data>) => { delete value.days; }],
     ['invalid diet', (value: ReturnType<typeof data>) => { value.crewMembers[0].diet = 'unknown'; }],
     ['invalid day number', (value: ReturnType<typeof data>) => { value.days[0].dayNumber = 2; }],
@@ -131,7 +86,7 @@ describe('cruise restoration', () => {
     const input = data();
     invalidate(input);
     await expect(cruiseRepository.importFromFile(file(input))).rejects.toThrow();
-    localStorageMock.setItem('cyber-ochmistrz-cruises', JSON.stringify([input]));
+    localStorageMock.setItem('cyber-ochmistrz-cruises-v2', JSON.stringify([input]));
     jest.clearAllMocks();
     await expect(cruiseRepository.getAll()).rejects.toThrow();
     await expect(cruiseRepository.save(Cruise.createNew('Other', 1, []))).rejects.toThrow();
@@ -147,52 +102,10 @@ describe('cruise restoration', () => {
   });
 
   it('should reject non-array stored data without deleting it', async () => {
-    localStorageMock.setItem('cyber-ochmistrz-cruises', JSON.stringify(data()));
+    localStorageMock.setItem('cyber-ochmistrz-cruises-v2', JSON.stringify(data()));
     jest.clearAllMocks();
     await expect(cruiseRepository.getAll()).rejects.toThrow();
     expect(localStorageMock.setItem).not.toHaveBeenCalled();
     expect(localStorageMock.removeItem).not.toHaveBeenCalled();
-  });
-});
-
-describe('cruise product snapshots', () => {
-  const catalog = new SupplyCatalog([{ id: 'egg', name: 'Jajko', unit: 'sztuki', category: 'nabiał', isIngredient: true }]);
-  const legacy = Cruise.createNew('Trip', 1, [{ ...makeCrewMembers(1)[0], excludedSupplies: ['missing'] }]);
-  beforeEach(() => setupCruises([legacy]));
-
-  describe('migration', () => {
-    it('should keep shopping units and diet coverage after replacing the cookbook', async () => {
-      const egg = catalog.all[0].toData();
-      const original = new SupplyCatalog([{ ...egg, isVegetarian: true },
-        { id: 'soap', name: 'Mydło', unit: 'kostki', category: 'higiena', isIngredient: false }]);
-      const recipe = Recipie.fromData(createTestRecipe('dish', 'Jajko', [{ id: egg.id, amount: 1 }]));
-      const trip = Cruise.createNew('Trip', 1, makeCrewMembers(1, 'vegetarian'))
-        .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe, portions: 1 }))
-        .updateSupplies(items => items.add({ id: 'soap', amount: 1, isPerPerson: false, isPerDay: false }))
-        .captureSupplies(original);
-      setupCruises([trip]);
-      const changed = new SupplyCatalog([{ ...egg, unit: 'g', isVegetarian: false }]);
-      const [stored] = await cruiseRepository.getAll();
-      const reopened = stored.captureSupplies(changed);
-      const shopping = reopened.shoppingList.aggregate(reopened.catalog);
-      expect(shopping['nabiał'][0].supply.unit).toBe('sztuki');
-      expect(shopping.higiena[0].supply.name).toBe('Mydło');
-      expect(getCruiseCoverage(reopened, reopened.catalog)[0].meals[0].unfed).toHaveLength(0);
-      expect(getCruiseCoverage(reopened, changed)[0].meals[0].unfed).toHaveLength(1);
-    });
-
-    it('should remap exclusions and keep the first product definition', async () => {
-      cruiseRepository.migrate(catalog, () => 'egg');
-      const [trip] = await cruiseRepository.getAll();
-      expect(trip.crew.members[0].excludedSupplies).toEqual(['egg']);
-      expect(trip.rename('Test').captureSupplies(new SupplyCatalog([])).catalog.getById('egg')?.name).toBe('Jajko');
-    });
-
-    it('should preserve old data on unresolved references or storage failure', async () => {
-      expect(() => cruiseRepository.migrate(catalog, () => '')).toThrow(/Brak produktu/);
-      localStorageMock.setItem.mockImplementationOnce(() => { throw new Error('quota'); });
-      expect(() => cruiseRepository.migrate(catalog, () => 'egg')).toThrow('quota');
-      expect((await cruiseRepository.getAll())[0].toJSON()).toEqual(legacy.toJSON());
-    });
   });
 });

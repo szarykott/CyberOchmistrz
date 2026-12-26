@@ -1,5 +1,5 @@
 import recipies from './recipies.json';
-import { Recipie } from '../../src/model/cookbook/recipe';
+import { Recipie } from '../../src/model/cookbook';
 
 const catalog = recipies.map(Recipie.hydrateCatalog);
 

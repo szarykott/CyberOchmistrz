@@ -1,4 +1,4 @@
-import { Recipie, type MealType, type RecipieData, type RecipieChanges } from '../../cookbook/recipe';
+import { convertAmount, Exact, Recipie, type MealType, type RecipieData, type Supply, type SupplyCatalog } from '../../cookbook';
 import { produce, castDraft } from 'immer';
 import { newId } from '../internals';
 
@@ -16,14 +16,16 @@ export interface CruiseDayRecipe {
   readonly assignmentId?: string;
   readonly originalRecipeId: string;
   readonly recipe: Recipie; // required: snapshot taken at add-time
-  readonly crewCount: number;
+  readonly crewCount: number; // Base portions
+  readonly variantPortions?: Readonly<Record<string, number>>;
   readonly mealSlot: MealType;
 }
 
 export interface RecipeAssignment {
   readonly key: string;
   readonly recipe: Recipie;
-  readonly portions: number;
+  readonly portions: number; // Base portions
+  readonly variantPortions: Readonly<Record<string, number>>;
 }
 
 class AssignmentHandle implements RecipeAssignment {
@@ -32,7 +34,56 @@ class AssignmentHandle implements RecipeAssignment {
     readonly key: string,
     readonly recipe: Recipie,
     readonly portions: number,
+    readonly variantPortions: Readonly<Record<string, number>>,
   ) { Object.freeze(this); }
+}
+
+type Preparation = CruiseDayRecipe | RecipeAssignment;
+
+function validatePortions(count: number) {
+  if (!Number.isSafeInteger(count) || count < 0) throw new Error('Nieprawidłowa liczba porcji.');
+}
+
+function variantCounts(recipe: Recipie, counts: Preparation['variantPortions']) {
+  const values = Object.entries(counts ?? {});
+  for (const [name, count] of values) {
+    if (!recipe.variants.some(variant => variant.name === name)) throw new Error('Brak wariantu: ' + name);
+    validatePortions(count);
+  }
+  const result: Record<string, number> = Object.create(null);
+  for (const [name, count] of values) if (count) result[name] = count;
+  return Object.freeze(result);
+}
+
+export function portionGroups(entry: Preparation) {
+  const base = 'crewCount' in entry ? entry.crewCount : entry.portions;
+  const groups = base ? [{ crewCount: base, ingredients: entry.recipe.ingredients }] : [];
+  for (const [name, crewCount] of Object.entries(entry.variantPortions ?? {})) {
+    if (crewCount) groups.push({ crewCount, ingredients: entry.recipe.ingredientsForVariant(name) });
+  }
+  return groups;
+}
+
+export function totalPortions(entry: Preparation) {
+  const base = 'crewCount' in entry ? entry.crewCount : entry.portions;
+  return Object.values(entry.variantPortions ?? {}).reduce((sum, count) => sum + count, base);
+}
+
+export function cookingIngredients(entry: Preparation, catalog: SupplyCatalog) {
+  const totals = new Map<string, { supply: Supply; quantity: Exact }>();
+  for (const { ingredients, crewCount } of portionGroups(entry)) {
+    for (const item of ingredients) {
+      const supply = catalog.getById(item.id);
+      if (!supply) throw new Error('Brak składnika: ' + item.id);
+      const scaled = convertAmount(item.amount, item.unit ?? supply.unit, supply.unit).multiply(crewCount);
+      const previous = totals.get(item.id);
+      totals.set(item.id, { supply, quantity: previous ? previous.quantity.add(scaled) : scaled });
+    }
+  }
+  return Array.from(totals.values(), ({ supply, quantity }) => {
+    const exact = supply.dimension === 'count' ? quantity.ceil() : quantity;
+    return { supply, amount: exact.toNumber(), exact, unrounded: quantity };
+  });
 }
 
 function locate(days: readonly CruiseDay[], cruiseId: string, assignment: RecipeAssignment): { day: number; index: number } | undefined {
@@ -42,13 +93,6 @@ function locate(days: readonly CruiseDay[], cruiseId: string, assignment: Recipe
     if (index >= 0) return { day, index };
   }
   return undefined;
-}
-
-function legacyId(day: number, index: number, ids: Set<string>): string {
-  let id = `legacy:${day}:${index}`;
-  while (ids.has(id)) id += ':';
-  ids.add(id);
-  return id;
 }
 
 export class MealPlan {
@@ -63,20 +107,28 @@ export class MealPlan {
 
   static create(cruiseId: string, length: number, predefinedDays?: readonly CruiseDay[]): MealPlan {
     if (predefinedDays && length !== predefinedDays.length) {
-      throw new Error("when inserting days directly, length must match exactly");
+      throw new Error('Liczba dni musi odpowiadać długości rejsu.');
     }
 
     const days = predefinedDays ?? Array.from({ length }, (_, i) => ({ dayNumber: i + 1, recipes: [] }));
-    const ids = new Set(days.flatMap(day => day.recipes.flatMap(entry => entry.assignmentId === undefined ? [] : [entry.assignmentId])));
-    return new MealPlan(cruiseId, Object.freeze(days.map((day, dayIndex) => Object.freeze({
-      dayNumber: day.dayNumber,
-      recipes: Object.freeze(day.recipes.map((entry, index) => Object.freeze({
-        assignmentId: entry.assignmentId ?? legacyId(dayIndex, index, ids),
+    const ids = new Set<string>();
+    const snapshot = (entry: CruiseDayRecipe) => {
+      const assignmentId = entry.assignmentId ?? newId();
+      if (ids.has(assignmentId)) throw new Error('Powtórzony identyfikator przypisania.');
+      ids.add(assignmentId);
+      validatePortions(entry.crewCount);
+      return Object.freeze({
+        assignmentId,
         originalRecipeId: entry.originalRecipeId,
         recipe: entry.recipe,
         crewCount: entry.crewCount,
+        variantPortions: variantCounts(entry.recipe, entry.variantPortions),
         mealSlot: entry.mealSlot,
-      }))),
+      });
+    };
+    return new MealPlan(cruiseId, Object.freeze(days.map(day => Object.freeze({
+      dayNumber: day.dayNumber,
+      recipes: Object.freeze(day.recipes.map(snapshot)),
     }))));
   }
 
@@ -128,13 +180,13 @@ export class MealPlan {
   getRecipeAssignments({ day, slot }: { day: number; slot: MealType }): readonly RecipeAssignment[] {
     return Object.freeze((this.#days.find(d => d.dayNumber === day)?.recipes ?? [])
       .filter(entry => entry.mealSlot === slot)
-      .map(entry => new AssignmentHandle(this.#cruiseId, entry.assignmentId!, entry.recipe, entry.crewCount)));
+      .map(entry => new AssignmentHandle(this.#cruiseId, entry.assignmentId!, entry.recipe, entry.crewCount, entry.variantPortions!)));
   }
 
-  addRecipe({ day, slot, recipe, portions }: {
-    day: number; slot: MealType; recipe: Recipie; portions: number;
+  addRecipe({ day, slot, recipe, portions, variantPortions }: {
+    day: number; slot: MealType; recipe: Recipie; portions: number; variantPortions?: RecipeAssignment['variantPortions'];
   }): MealPlan {
-    Recipie.requireIngredients(recipe.ingredients);
+    validatePortions(portions);
     return this.#with(produce(this.#days, draft => {
       const target = draft.find(entry => entry.dayNumber === day);
       if (target) target.recipes.push(castDraft({
@@ -142,29 +194,22 @@ export class MealPlan {
         originalRecipeId: recipe.id,
         recipe,
         crewCount: portions,
+        variantPortions: variantCounts(recipe, variantPortions),
         mealSlot: slot,
       }));
     }));
   }
 
-  editAssignedRecipe({ assignment, changes }: {
-    assignment: RecipeAssignment; changes: RecipieChanges;
-  }): MealPlan {
+  changePortions({ assignment, portions, variant }: { assignment: RecipeAssignment; portions: number; variant?: string }): MealPlan {
     const location = locate(this.#days, this.#cruiseId, assignment);
     if (!location) return this;
-    const recipe = this.#days[location.day].recipes[location.index].recipe;
-    const candidate = recipe.withChanges(changes);
-    if (candidate === recipe) return this;
+    validatePortions(portions);
+    const current = this.#days[location.day].recipes[location.index];
+    if (variant !== undefined && (current.variantPortions?.[variant] ?? 0) === portions) return this;
     return this.#with(produce(this.#days, draft => {
-      draft[location.day].recipes[location.index].recipe = castDraft(candidate);
-    }));
-  }
-
-  changePortions({ assignment, portions }: { assignment: RecipeAssignment; portions: number }): MealPlan {
-    const location = locate(this.#days, this.#cruiseId, assignment);
-    if (!location) return this;
-    return this.#with(produce(this.#days, draft => {
-      draft[location.day].recipes[location.index].crewCount = portions;
+      const entry = draft[location.day].recipes[location.index];
+      if (variant === undefined) entry.crewCount = portions;
+      else entry.variantPortions = variantCounts(current.recipe, { ...current.variantPortions, [variant]: portions });
     }));
   }
 

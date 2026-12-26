@@ -1,18 +1,21 @@
 import { restoreCruise } from '../src/data/cruiseRepository';
 import { Crew } from "../src/model/cruise/crew";
 import { Cruise } from '../src/model/cruise';
-import { Recipie, MealType } from '../src/model/cookbook/recipe';
-import { createTestRecipe, makeCrewMembers } from './cruiseTestHarness';
+import { MealType } from '../src/model/cookbook/recipe';
+import { createTestRecipe, makeCrewMembers, makeTestBook } from './cruiseTestHarness';
 
 describe('Cruise intentions', () => {
   const recipe = () => createTestRecipe('recipe', 'Recipe');
+  const book = makeTestBook([recipe()], ['water', 'egg', 'milk', 'nuts', 'soy']);
+  const bound = (name = 'Cruise') => Cruise.createNew(name, 1, [], undefined,
+    [{ id: 'water', amount: 1, isPerPerson: false, isPerDay: false }], undefined, book);
   const menu = (cruise: Cruise, day = 1, slot = MealType.DINNER) => cruise.mealPlan.getRecipeAssignments({ day, slot });
 
   it('should create unique IDs and own nested input without freezing it', () => {
     jest.useFakeTimers().setSystemTime(new Date('2027-05-01T12:00:00Z'));
     const crew = [{ ...makeCrewMembers(1)[0], excludedSupplies: ['milk'] }];
-    const first = Cruise.createNew('First', 1, crew);
-    const second = Cruise.createNew('Second', 1, crew);
+    const first = bound('First').replaceCrew(Crew.fromMembers(crew), book);
+    const second = bound('Second').replaceCrew(Crew.fromMembers(crew), book);
     expect(first.id).not.toBe(second.id);
     expect(first.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(first.dateCreated).toBe(second.dateCreated);
@@ -25,21 +28,21 @@ describe('Cruise intentions', () => {
 
   it('should move and edit the selected duplicate using a stale handle', () => {
     const initial = Cruise.createNew('Cruise', 2, makeCrewMembers(1))
-      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: Recipie.fromData(recipe()), portions: 1 }))
-      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: Recipie.fromData(recipe()), portions: 2 }));
+      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: book.recipies[0], portions: 1 }), book)
+      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: book.recipies[0], portions: 2 }), book);
     const [first, second] = menu(initial);
     const moved = initial.updateMealPlan(plan => plan.moveRecipe({ assignment: second, to: { day: 2, slot: MealType.SUPPER } }));
-    const edited = moved.updateMealPlan(plan => plan.editAssignedRecipe({ assignment: second, changes: { name: 'Changed' } }));
+    const edited = moved.updateMealPlan(plan => plan.changePortions({ assignment: second, portions: 5 }));
     expect(menu(initial)).toHaveLength(2);
     expect(menu(edited)[0].recipe.name).toBe(first.recipe.name);
-    expect(menu(edited, 2, MealType.SUPPER)[0].recipe.name).toBe('Changed');
+    expect(menu(edited, 2, MealType.SUPPER)[0].portions).toBe(5);
     expect(edited.updateMealPlan(plan => plan.removeRecipe({ assignment: second })).updateMealPlan(plan => plan.removeRecipe({ assignment: second })).mealPlan.days[1].recipes).toHaveLength(0);
     expect(restoreCruise(JSON.parse(JSON.stringify(edited))).updateMealPlan(plan => plan.changePortions({ assignment: second, portions: 3 })).mealPlan.days[1].recipes[0].crewCount).toBe(3);
   });
 
   it('should install only an edited plan from the same cruise', () => {
     const cruise = Cruise.createNew('Cruise', 2, makeCrewMembers(1))
-      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: Recipie.fromData(recipe()), portions: 1 }));
+      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: book.recipies[0], portions: 1 }), book);
     const [assignment] = menu(cruise);
     const detached = cruise.mealPlan.changePortions({ assignment, portions: 2 });
 
@@ -55,12 +58,11 @@ describe('Cruise intentions', () => {
     expect(() => Cruise.createNew('Other', 2, []).updateMealPlan(() => detached)).toThrow('Plan posiłków należy do innego rejsu');
   });
 
-  it('should preserve identity for equal valid edits and reject empty ingredients', () => {
-    const cruise = Cruise.createNew('Cruise', 1, makeCrewMembers(1)).updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: Recipie.fromData(recipe()), portions: 1 }));
+  it('should preserve identity for equal edits and reject invalid portions', () => {
+    const cruise = Cruise.createNew('Cruise', 1, makeCrewMembers(1)).updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: book.recipies[0], portions: 1 }), book);
     const assignment = menu(cruise)[0];
-    expect(cruise.updateMealPlan(plan => plan.editAssignedRecipe({ assignment, changes: { ingredients: assignment.recipe.ingredients.map(i => ({ ...i })) } }))).toBe(cruise);
     expect(cruise.updateMealPlan(plan => plan.changePortions({ assignment, portions: 1 }))).toBe(cruise);
-    expect(() => cruise.updateMealPlan(plan => plan.editAssignedRecipe({ assignment, changes: { ingredients: [] } }))).toThrow('Recipe must have at least one ingredient');
+    expect(() => cruise.updateMealPlan(plan => plan.changePortions({ assignment, portions: -1 }))).toThrow('Nieprawidłowa liczba porcji.');
     expect(cruise.replaceCrew(Crew.fromMembers(cruise.crew.members))).toBe(cruise);
   });
 
@@ -68,7 +70,7 @@ describe('Cruise intentions', () => {
     const cruise = Cruise.createNew('Cruise', 3, makeCrewMembers(1), undefined, [
       { id: 'water', amount: 3, isPerPerson: false, isPerDay: false },
       { id: 'water', amount: 5, isPerPerson: true, isPerDay: false },
-    ]).updateMealPlan(plan => plan.addRecipe({ day: 2, slot: MealType.DINNER, recipe: Recipie.fromData(recipe()), portions: 1 }));
+    ], undefined, book).updateMealPlan(plan => plan.addRecipe({ day: 2, slot: MealType.DINNER, recipe: book.recipies[0], portions: 1 }), book);
     expect(cruise.willLengthReductionRemoveRecipes(2)).toBe(false);
     expect(cruise.updateSupplies(supplies => supplies.changeScaling({ supply: cruise.supplies.entries[0], perPerson: false, perDay: false }))).toBe(cruise);
     expect(cruise.updateSupplies(supplies => supplies.changeScaling({ supply: cruise.supplies.entries[0], perPerson: true, perDay: false })).supplies.entries).toEqual([
@@ -77,8 +79,8 @@ describe('Cruise intentions', () => {
   });
   it('should insert before a target and ignore foreign or removed handles', () => {
     const cruise = Cruise.createNew('Cruise', 2, makeCrewMembers(1))
-      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: Recipie.fromData(recipe()), portions: 1 }))
-      .updateMealPlan(plan => plan.addRecipe({ day: 2, slot: MealType.SUPPER, recipe: Recipie.fromData(recipe()), portions: 2 }));
+      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: book.recipies[0], portions: 1 }), book)
+      .updateMealPlan(plan => plan.addRecipe({ day: 2, slot: MealType.SUPPER, recipe: book.recipies[0], portions: 2 }), book);
     const source = menu(cruise)[0];
     const target = menu(cruise, 2, MealType.SUPPER)[0];
     const moved = cruise.updateMealPlan(plan => plan.moveRecipe({ assignment: source, to: { day: 2, slot: MealType.SUPPER }, before: target }));
@@ -90,10 +92,9 @@ describe('Cruise intentions', () => {
     expect(moved.updateMealPlan(plan => plan.moveRecipe({ assignment: target, to: { day: 1, slot: MealType.DINNER }, before: source }))).toBe(moved);
   });
 
-  it('should retain stable legacy handles and share unchanged data', () => {
-    const cruise = Cruise.createNew('Cruise', 1, makeCrewMembers(1)).updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: Recipie.fromData(recipe()), portions: 1 }));
+  it('should retain stable handles and share unchanged data', () => {
+    const cruise = Cruise.createNew('Cruise', 1, makeCrewMembers(1)).updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: book.recipies[0], portions: 1 }), book);
     const data = JSON.parse(JSON.stringify(cruise));
-    delete data.days[0].recipes[0].assignmentId;
     const first = restoreCruise(data);
     const second = restoreCruise(data);
     const assignment = menu(first)[0];
@@ -112,17 +113,18 @@ describe('Cruise intentions', () => {
 
   it('should keep the same cruise when a move leaves slot order unchanged', () => {
     const cruise = Cruise.createNew('Cruise', 1, makeCrewMembers(1))
-      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: Recipie.fromData(recipe()), portions: 1 }))
-      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.BREAKFAST, recipe: Recipie.fromData(recipe()), portions: 2 }));
+      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: book.recipies[0], portions: 1 }), book)
+      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.BREAKFAST, recipe: book.recipies[0], portions: 2 }), book);
     const assignment = menu(cruise)[0];
     expect(cruise.updateMealPlan(plan => plan.moveRecipe({ assignment, to: { day: 1, slot: MealType.DINNER } }))).toBe(cruise);
   });
 
   it('should detach predefined data and later inputs without freezing callers', () => {
     const sourceRecipe = JSON.parse(JSON.stringify(recipe()));
-    const days = [{ dayNumber: 1, recipes: [{ originalRecipeId: sourceRecipe.id, recipe: Recipie.fromData(sourceRecipe), crewCount: 1, mealSlot: MealType.DINNER }] }];
+    const source = makeTestBook([sourceRecipe], ['water', 'milk']);
+    const days = [{ dayNumber: 1, recipes: [{ originalRecipeId: sourceRecipe.id, recipe: source.recipies[0], crewCount: 1, mealSlot: MealType.DINNER }] }];
     const supplies = [{ id: 'water', amount: 3, isPerPerson: false, isPerDay: false }];
-    const original = Cruise.createNew('Cruise', 1, [], days, supplies);
+    const original = Cruise.createNew('Cruise', 1, [], days, supplies, undefined, source);
     sourceRecipe.ingredients[0].amount = 999;
     supplies[0].amount = 999;
     days[0].recipes[0].crewCount = 999;
@@ -133,43 +135,36 @@ describe('Cruise intentions', () => {
     expect(Object.isFrozen(supplies[0])).toBe(false);
     expect(Object.isFrozen(original.mealPlan.days[0].recipes[0].recipe.ingredients[0])).toBe(true);
     const crew = [{ ...makeCrewMembers(1)[0], excludedSupplies: ['milk'] }];
-    const updated = original.replaceCrew(Crew.fromMembers(crew));
+    const updated = original.replaceCrew(Crew.fromMembers(crew), source);
     crew[0].excludedSupplies.push('egg');
     expect(updated.crew.members[0].excludedSupplies).toEqual(['milk']);
     expect(Object.isFrozen(crew[0].excludedSupplies)).toBe(false);
     expect(updated.mealPlan.days).toBe(original.mealPlan.days);
     expect(updated.supplies.entries).toBe(original.supplies.entries);
-    const added = updated.updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: Recipie.fromData(sourceRecipe), portions: 1 }));
+    const added = updated.updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: source.recipies[0], portions: 1 }), source);
     sourceRecipe.ingredients[0].amount = 5;
-    expect(menu(added)[1].recipe.ingredients[0].amount).toBe(999);
+    expect(menu(added)[1].recipe.ingredients[0].amount).toBe(100);
   });
 
   it('should edit duplicate assignments independently and keep equal drafts unchanged', () => {
     const cruise = Cruise.createNew('Cruise', 1, makeCrewMembers(1))
-      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: Recipie.fromData(recipe()), portions: 1 }))
-      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: Recipie.fromData(recipe()), portions: 1 }));
+      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: book.recipies[0], portions: 1 }), book)
+      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: book.recipies[0], portions: 1 }), book);
     const [first, second] = menu(cruise);
-    for (const changes of [{}, { name: first.recipe.name }, { ingredients: first.recipe.ingredients.map(item => ({ ...item })) }]) {
-      const unchanged = cruise.updateMealPlan(plan => plan.editAssignedRecipe({ assignment: first, changes }));
-      expect(unchanged).toBe(cruise);
-      expect(unchanged.dateModified).toBe(cruise.dateModified);
-    }
-    const ingredients = [{ id: 'different', amount: 2 }];
-    const edited = cruise.updateMealPlan(plan => plan.editAssignedRecipe({ assignment: first, changes: { name: 'Changed', ingredients } }));
-    ingredients[0].amount = 10;
-    expect(menu(edited)[0].recipe.ingredients[0].amount).toBe(2);
+    const unchanged = cruise.updateMealPlan(plan => plan.changePortions({ assignment: first, portions: 1 }));
+    expect(unchanged).toBe(cruise);
+    expect(unchanged.dateModified).toBe(cruise.dateModified);
+    const edited = cruise.updateMealPlan(plan => plan.changePortions({ assignment: first, portions: 2 }));
+    expect(menu(edited).map(item => item.portions)).toEqual([2, 1]);
     expect(menu(edited)[1].recipe).toBe(second.recipe);
-    expect(menu(cruise)[0].recipe.name).toBe('Recipe');
-    for (const ingredients of [[{ ...first.recipe.ingredients[0], id: 'other' }], [{ ...first.recipe.ingredients[0], amount: 2 }]]) {
-      expect(menu(cruise.updateMealPlan(plan => plan.editAssignedRecipe({ assignment: first, changes: { ingredients } })))[0].recipe.ingredients).toEqual(ingredients);
-    }
+    expect(menu(cruise)[0].portions).toBe(1);
   });
 
   it('should retain amount when scaling without collision across both flags', () => {
     const cruise = Cruise.createNew('Cruise', 1, [], undefined, [
       { id: 'water', amount: 3, isPerPerson: false, isPerDay: false },
       { id: 'water', amount: 5, isPerPerson: true, isPerDay: false },
-    ]);
+    ], undefined, book);
     const changed = cruise.updateSupplies(supplies => supplies.changeScaling({ supply: cruise.supplies.entries[0], perPerson: true, perDay: true }));
     expect(changed.supplies.entries).toEqual(expect.arrayContaining([
       expect.objectContaining({ amount: 3, isPerPerson: true, isPerDay: true }),
@@ -179,7 +174,7 @@ describe('Cruise intentions', () => {
   });
 
   it('should treat equal crew values as unchanged regardless of property order', () => {
-    const cruise = Cruise.createNew('Cruise', 1, [{ id: 'a', name: 'Anna', diet: 'omnivore', excludedSupplies: ['milk', 'egg'] }]);
+    const cruise = bound().replaceCrew(Crew.fromMembers([{ id: 'a', name: 'Anna', diet: 'omnivore', excludedSupplies: ['milk', 'egg'] }]), book);
     const equalCrew = [{ name: 'Anna', diet: 'omnivore' as const, excludedSupplies: ['milk', 'egg'], id: 'a' }];
     expect(cruise.replaceCrew(Crew.fromMembers(equalCrew))).toBe(cruise);
     expect(cruise.replaceCrew(Crew.fromMembers([{ ...equalCrew[0], excludedSupplies: ['egg', 'milk'] }]))).not.toBe(cruise);
@@ -199,7 +194,7 @@ describe('Cruise intentions', () => {
     expect(cruise.crew.members.map(member => member.name)).toEqual(['Anna', 'Beata']);
     expect(draft.renameMember('a', 'Missing').removeMember('a').changeDiet('b', 'vegan')).toBe(draft);
     expect(cruise.replaceCrew(cruise.crew.renameMember('b', 'Barbara').renameMember('b', 'Beata'))).toBe(cruise);
-    expect(restoreCruise(JSON.parse(JSON.stringify(cruise.replaceCrew(draft)))).crew.members).toEqual(draft.members);
+    expect(restoreCruise(JSON.parse(JSON.stringify(bound().replaceCrew(draft, book)))).crew.members).toEqual(draft.members);
   });
 
   it('should repair legacy member IDs only in the editable draft', () => {
@@ -225,14 +220,14 @@ describe('Cruise intentions', () => {
       { id: 'a', name: 'Anna', diet: 'omnivore' as const, excludedSupplies: ['milk', 'egg'] },
       { id: 'b', name: 'Beata', diet: 'vegan' as const, excludedSupplies: ['nuts', 'soy'] },
     ];
-    const cruise = Cruise.createNew('Cruise', 1, crew);
+    const cruise = bound().replaceCrew(Crew.fromMembers(crew), book);
     for (const change of [
       { id: 'c' }, { name: 'Barbara' }, { diet: 'vegetarian' as const },
       { excludedSupplies: ['nuts', 'milk'] }, { excludedSupplies: ['nuts'] },
       { excludedSupplies: undefined },
     ]) {
       const replacement = [crew[0], { ...crew[1], ...change }];
-      const updated = cruise.replaceCrew(Crew.fromMembers(replacement));
+      const updated = cruise.replaceCrew(Crew.fromMembers(replacement), book);
       expect(updated.crew.members[1]).toEqual(replacement[1]);
       expect(updated).not.toBe(cruise);
     }
@@ -241,9 +236,9 @@ describe('Cruise intentions', () => {
 
   it('should filter assignments by slot and reorder within a slot', () => {
     const cruise = Cruise.createNew('Cruise', 2, [])
-      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: Recipie.fromData(recipe()), portions: 1 }))
-      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.BREAKFAST, recipe: Recipie.fromData(recipe()), portions: 2 }))
-      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: Recipie.fromData(recipe()), portions: 3 }));
+      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: book.recipies[0], portions: 1 }), book)
+      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.BREAKFAST, recipe: book.recipies[0], portions: 2 }), book)
+      .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe: book.recipies[0], portions: 3 }), book);
     const [first, last] = menu(cruise);
     const breakfast = menu(cruise, 1, MealType.BREAKFAST)[0];
     expect(menu(cruise, 3)).toEqual([]);

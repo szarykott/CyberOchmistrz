@@ -66,7 +66,7 @@ jest.mock('./fixtures/supplies.json', () => [
 import { recipieRepository } from './fixtures/recipieRepository';
 import { supplyCatalog } from './fixtures/supplyRepository';
 import suppliesData from './fixtures/supplies.json';
-import { Recipie, RecipieData, MealType, IngredientAmount } from '../src/model/cookbook/recipe';
+import { Recipie, RecipieData, MealType, IngredientAmount } from '../src/model/cookbook';
 
 const { getAll: getRecipies, getById: getRecipeById } = recipieRepository;
 
@@ -203,7 +203,7 @@ describe('recipieData', () => {
 
   describe('recipe hydration', () => {
     it('should throw when ingredients array is empty', () => {
-      expect(() => Recipie.hydrateCatalog(makeRawRecipe({ ingredients: [] }))).toThrow('Recipe must have at least one ingredient');
+      expect(() => Recipie.hydrateCatalog(makeRawRecipe({ ingredients: [] }))).toThrow(/co najmniej jeden składnik/);
     });
 
     it('should return the recipe when ingredients are present', () => {

@@ -5,11 +5,12 @@ import { DIET_REGISTRY, type Crew, type CrewMember, type Diet } from '../../../m
 import { useAvailableSupplies } from '../CruiseProvider';
 
 interface CrewEditorProps {
+  allowExclusions?: boolean;
   crew: Crew;
   onChange: (crew: Crew) => void;
 }
 
-export default function CrewEditor({ crew, onChange }: CrewEditorProps) {
+export default function CrewEditor({ crew, onChange, allowExclusions }: CrewEditorProps) {
   const { members } = crew;
   const [expandedMembers, setExpandedMembers] = useState<Set<string>>(new Set());
 
@@ -83,12 +84,12 @@ export default function CrewEditor({ crew, onChange }: CrewEditorProps) {
                     ))}
                   </select>
                 </div>
-                <MemberExclusionsEditor
+                {allowExclusions ? <MemberExclusionsEditor
                   member={member}
                   onExclusionsChange={(excludedSupplies) =>
                     onChange(crew.changeExclusions(member.id, excludedSupplies))
                   }
-                />
+                /> : <p className="text-sm">Aby ustawić wykluczenia składników, dodaj do rejsu pierwszy przepis lub zapas.</p>}
                 <div className="flex justify-end mt-1">
                   <button
                     type="button"
@@ -136,7 +137,7 @@ interface MemberExclusionsEditorProps {
 }
 
 function MemberExclusionsEditor({ member, onExclusionsChange }: MemberExclusionsEditorProps) {
-  const supplyCatalog = useAvailableSupplies();
+  const { supplyCatalog, blocked } = useAvailableSupplies();
   const [filter, setFilter] = useState('');
   const hasExclusions = member.excludedSupplies !== undefined;
   const excluded = member.excludedSupplies ?? [];
@@ -161,13 +162,16 @@ function MemberExclusionsEditor({ member, onExclusionsChange }: MemberExclusions
       <label className="flex items-center gap-2 cursor-pointer select-none">
         <input
           type="checkbox"
+          disabled={!!blocked && !hasExclusions}
           checked={hasExclusions}
           onChange={(e) => onExclusionsChange(e.target.checked ? [] : undefined)}
         />
         Ma wykluczenia składników
       </label>
+      {blocked && <p className="text-sm">{blocked}</p>}
       {hasExclusions && (
         <div className="mt-1 flex flex-col gap-1">
+          {!blocked && <>
           <input
             type="text"
             placeholder="Filtruj składniki..."
@@ -190,6 +194,7 @@ function MemberExclusionsEditor({ member, onExclusionsChange }: MemberExclusions
               <div className="px-2 py-1 text-muted-light italic">Brak wyników</div>
             )}
           </div>
+          </>}
           {excluded.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-0.5">
               {excluded.map(id => {

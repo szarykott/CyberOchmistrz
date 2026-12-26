@@ -1,6 +1,10 @@
 'use client';
 
 import { useSortable } from '@dnd-kit/sortable';
+import { useCruise } from '../CruiseProvider';
+import { cookingIngredients, totalPortions } from '@/model/cruise/mealPlan';
+import { formatAmount } from '@/model/cookbook';
+import { variantSummary } from '@/utils/variantSummary';
 import { CSS } from '@dnd-kit/utilities';
 import { RecipeAssignment } from '@/model/cruise';
 import { MealType } from '@/model/cookbook/recipe';
@@ -9,9 +13,8 @@ interface DraggableRecipeItemProps {
   assignment: RecipeAssignment;
   dayNumber: number;
   mealSlot: MealType;
-  onEditIngredients: (assignment: RecipeAssignment) => void;
   onRemoveRecipe: (assignment: RecipeAssignment) => void;
-  onCrewCountChange: (assignment: RecipeAssignment, portions: number) => void;
+  onCrewCountChange: (assignment: RecipeAssignment, portions: number, variant?: string) => void;
   isDragging?: boolean;
 }
 
@@ -19,7 +22,6 @@ export default function DraggableRecipeItem({
   assignment,
   dayNumber,
   mealSlot,
-  onEditIngredients,
   onRemoveRecipe,
   onCrewCountChange,
   isDragging = false,
@@ -45,7 +47,9 @@ export default function DraggableRecipeItem({
   const recipeData = assignment.recipe;
 
   const crewCount = assignment.portions;
-  const canDecrement = crewCount > 1;
+  const { cruise } = useCruise();
+  const total = totalPortions(assignment);
+  const canDecrement = crewCount > 0 && total > 1;
 
   return (
     <li
@@ -79,6 +83,7 @@ export default function DraggableRecipeItem({
           <div className="flex-1 min-w-0">
             <span className="font-medium text-sm md:text-base">
               {recipeData.name}
+              {recipeData.variants.length > 0 && <small className="block">Podstawowy</small>}
             </span>
           </div>
           <div className="flex items-center gap-1">
@@ -106,15 +111,35 @@ export default function DraggableRecipeItem({
             </button>
           </div>
         </div>
+        {recipeData.variants.map(({ name }) => {
+          const count = Object.hasOwn(assignment.variantPortions, name) ? assignment.variantPortions[name] : 0;
+          return <div key={name} className="flex items-center justify-between gap-2">
+            <div className="min-w-0 text-sm">
+              <strong>{name}</strong>
+              <p>{variantSummary(recipeData, cruise.catalog, name)}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" className="btn-secondary btn-small" disabled={!count || total <= 1}
+                aria-label={'Zmniejsz liczbę porcji: ' + name}
+                onClick={() => onCrewCountChange(assignment, count - 1, name)}>−</button>
+              <span>{count}</span>
+              <button type="button" className="btn-secondary btn-small"
+                aria-label={'Zwiększ liczbę porcji: ' + name}
+                onClick={() => onCrewCountChange(assignment, count + 1, name)}>+</button>
+            </div>
+          </div>;
+        })}
+        <details className="text-sm">
+          <summary className="cursor-pointer">Przygotowanie · razem porcji: {total}</summary>
+          <ul className="py-2">
+            {cookingIngredients(assignment, cruise.catalog).map(({ supply, amount }) =>
+              <li key={supply.id}>{supply.name} — {formatAmount(amount, supply.unit)}</li>)}
+          </ul>
+          <ol className="list-decimal pl-5">
+            {recipeData.instructions.map((step, index) => <li key={index}>{step}</li>)}
+          </ol>
+        </details>
         <div className="flex justify-end gap-2 mt-1">
-          {recipeData && (
-            <button
-              onClick={() => onEditIngredients(assignment)}
-              className="btn-primary px-2 py-1 text-xs md:text-sm"
-            >
-              Edytuj składniki
-            </button>
-          )}
           <button
             onClick={() => onRemoveRecipe(assignment)}
             className="btn-remove px-2 py-1 text-xs md:text-sm"

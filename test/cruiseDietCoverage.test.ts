@@ -1,3 +1,4 @@
+import { makeTestBook } from './cruiseTestHarness';
 import { SupplyCatalog } from '../src/model/cookbook/supply';
 import { getMealCoverage, getDayCoverage, getCruiseCoverage, countCrewWithTag, getActiveDietTags, canEat } from '../src/model/cruise/mealPlan/cruiseDietCoverage';
 import { Diet, CrewMember, DIET_REGISTRY } from '../src/model/cruise/crew';
@@ -440,6 +441,10 @@ describe('getCruiseCoverage', () => {
 
   it('should return one report per day with correct coverage per day', () => {
     const crew = [omni('1'), omni('2'), vegan('3')];
+    const book = makeTestBook([tofu, spaghetti].map(item => ({ ...item, instructions: ['Cook'] })));
+    const assignment = (recipe: RecipieData, portions: number, mealSlot = MealType.DINNER) => ({
+      originalRecipeId: recipe.id, crewCount: portions, mealSlot, recipe: book.recipies.find(item => item.id === recipe.id)!,
+    });
     const cruise: Cruise = Cruise.createNew(
       'Test',
       3,
@@ -447,20 +452,20 @@ describe('getCruiseCoverage', () => {
       [
         {
           dayNumber: 1, recipes: [
-            slot(tofu, 3, MealType.BREAKFAST),
-            slot(spaghetti, 2), slot(tofu, 1),      // dinner: exact match
-            slot(tofu, 3, MealType.SUPPER),
+            assignment(tofu, 3, MealType.BREAKFAST),
+            assignment(spaghetti, 2), assignment(tofu, 1),      // dinner: exact match
+            assignment(tofu, 3, MealType.SUPPER),
           ]
         },
-        { dayNumber: 2, recipes: [slot(spaghetti, 3)] },               // vegan unfed + missing meals
+        { dayNumber: 2, recipes: [assignment(spaghetti, 3)] },               // vegan unfed + missing meals
         {
           dayNumber: 3, recipes: [
-            slot(tofu, 3, MealType.BREAKFAST),
-            slot(tofu, 5),                           // dinner: all fed, surplus 2
-            slot(tofu, 3, MealType.SUPPER),
+            assignment(tofu, 3, MealType.BREAKFAST),
+            assignment(tofu, 5),                           // dinner: all fed, surplus 2
+            assignment(tofu, 3, MealType.SUPPER),
           ]
         },
-      ]);
+      ], undefined, undefined, book);
 
     const reports = getCruiseCoverage(cruise, supplyCatalog);
     expect(reports).toHaveLength(3);

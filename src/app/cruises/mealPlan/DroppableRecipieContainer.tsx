@@ -15,9 +15,8 @@ interface DroppableRecipieContainerProps {
   recipes: readonly CruiseDayRecipe[];
   crewMembers: readonly CrewMember[];
   getAssignments: (slot: MealType) => readonly RecipeAssignment[];
-  onEditIngredients: (assignment: RecipeAssignment) => void;
   onRemoveRecipe: (assignment: RecipeAssignment) => void;
-  onCrewCountChange: (assignment: RecipeAssignment, portions: number) => void;
+  onCrewCountChange: (assignment: RecipeAssignment, portions: number, variant?: string) => void;
   isDragging?: boolean;
 }
 
@@ -40,7 +39,6 @@ export default function DroppableRecipieContainer({
   recipes,
   crewMembers,
   getAssignments,
-  onEditIngredients,
   onRemoveRecipe,
   onCrewCountChange,
   isDragging = false,
@@ -60,7 +58,6 @@ export default function DroppableRecipieContainer({
             assignments={assignments}
             crewMembers={crewMembers}
             isDragging={isDragging}
-            onEditIngredients={onEditIngredients}
             onRemoveRecipe={onRemoveRecipe}
             onCrewCountChange={onCrewCountChange}
           />
@@ -77,7 +74,6 @@ interface SlotSectionProps {
   assignments: readonly RecipeAssignment[];
   crewMembers: readonly CrewMember[];
   isDragging: boolean;
-  onEditIngredients: DroppableRecipieContainerProps['onEditIngredients'];
   onRemoveRecipe: DroppableRecipieContainerProps['onRemoveRecipe'];
   onCrewCountChange: DroppableRecipieContainerProps['onCrewCountChange'];
 }
@@ -89,7 +85,6 @@ function SlotSection({
   assignments,
   crewMembers,
   isDragging,
-  onEditIngredients,
   onRemoveRecipe,
   onCrewCountChange,
 }: SlotSectionProps) {
@@ -153,7 +148,6 @@ function SlotSection({
                   assignment={assignment}
                   mealSlot={slot}
                   dayNumber={dayNumber}
-                  onEditIngredients={onEditIngredients}
                   onRemoveRecipe={onRemoveRecipe}
                   onCrewCountChange={onCrewCountChange}
                 />

@@ -1,6 +1,8 @@
 /** @jest-environment jsdom */
-import { recipieRepository } from './fixtures/recipieRepository';
-import { supplyCatalog } from './fixtures/supplyRepository';
+import { TextEncoder } from 'node:util';
+import { Cookbook } from '../src/model/cookbook';
+import RecipeList from '../src/app/recipes/RecipeList';
+import CruiseDetail from '../src/app/cruises/CruiseDetail';
 import React, { useRef, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { CruiseProvider, useCruise } from '../src/app/cruises/CruiseProvider';
@@ -13,11 +15,23 @@ import EditCruisePage from '../src/app/cruises/edit/page';
 import AddCruiseForm from '../src/app/cruises/add/AddCruiseForm';
 import CruisesPage from '../src/app/cruises/page';
 
-const { getAll: getRecipies } = recipieRepository;
-
-
+Object.assign(globalThis, { TextEncoder });
+const book = new Cookbook({
+  version: 2, cookbookId: 'aa076256-1993-4953-8eee-4327b37ce279', name: 'Kambuz', author: '',
+  supplies: [
+    { id: 'cebula', name: 'Cebula', unit: 'szt.', dimension: 'count', category: 'Warzywa', isIngredient: true, isVegan: true, isVegetarian: true },
+    { id: 'sól', name: 'Sól', unit: 'g', dimension: 'mass', category: 'Przyprawy', isIngredient: true, isVegan: true, isVegetarian: true },
+    { id: 'papier', name: 'Papier', unit: 'rolka', dimension: 'count', category: 'Higiena', isIngredient: false },
+  ],
+  recipies: [{
+    id: 'zupa', name: 'Zupa', mealType: [MealType.DINNER], instructions: ['Gotuj'], difficulty: 1, description: '',
+    ingredients: [{ id: 'cebula', amount: 0.5, unit: 'szt.' }, { id: 'sól', amount: 1, unit: 'g' }],
+    variants: [{ name: 'Bez soli', changes: [{ originalId: 'sól' }] }],
+  }],
+});
+let activeBook = book;
 jest.mock('../src/app/cookbook/CookbookProvider', () => ({
-  useCookbook: () => ({ book: { catalog: supplyCatalog, recipies: getRecipies() } })
+  useCookbook: () => ({ book: activeBook, available: true })
 }));
 
 let routeId = '';
@@ -35,15 +49,15 @@ jest.mock('@dnd-kit/core', () => {
   } };
 });
 
-const recipe = getRecipies()[0];
+const recipe = book.recipies[0];
 const crew = [{ id: 'crew', name: 'Anna', diet: 'omnivore' as const }];
 
-afterEach(() => { cleanup(); localStorage.clear(); jest.restoreAllMocks(); });
+afterEach(() => { activeBook = book; cleanup(); localStorage.clear(); jest.restoreAllMocks(); });
 
 function makeCruise(name: string) {
   return Cruise.createNew(name, 2, crew)
-    .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe, portions: 1 }))
-    .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe, portions: 2 }));
+    .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe, portions: 1 }), book)
+    .updateMealPlan(plan => plan.addRecipe({ day: 1, slot: MealType.DINNER, recipe, portions: 2 }), book);
 }
 
 function Probe() {
@@ -104,27 +118,47 @@ describe('cruise UI', () => {
     expect((screen.getByLabelText('draft') as HTMLInputElement).value).toBe('');
   });
 
-  it('should edit and remove the selected duplicate assignment', async () => {
+  it('should change variant portions only on the chosen assignment and never edits ingredients', async () => {
     const cruise = makeCruise('Cruise');
     await cruiseRepository.save(cruise);
     render(<CruiseProvider cruiseId={cruise.id}><CruiseMenuTab /></CruiseProvider>);
-    const editors = await screen.findAllByText('Edytuj składniki');
-    fireEvent.click(editors[1]);
-    const name = screen.getByDisplayValue(recipe.name);
-    fireEvent.change(name, { target: { value: 'Second assignment' } });
-    await act(async () => { fireEvent.click(screen.getByText('Zapisz')); });
-    let assignments = (await cruiseRepository.getById(cruise.id))!.mealPlan.getRecipeAssignments({ day: 1, slot: MealType.DINNER });
-    expect(assignments.map(a => a.recipe.name)).toEqual([recipe.name, 'Second assignment']);
-    const card = screen.getByText('Second assignment').closest('li')!;
+    const controls = await screen.findAllByLabelText('Zwiększ liczbę porcji: Bez soli');
+    expect(screen.queryByText('Edytuj składniki')).toBeNull();
+    await act(async () => { fireEvent.click(controls[1]); });
+    const read = async () => (await cruiseRepository.getById(cruise.id))!.mealPlan.getRecipeAssignments({ day: 1, slot: MealType.DINNER });
+    expect((await read()).map(a => a.variantPortions['Bez soli'] ?? 0)).toEqual([0, 1]);
+    const card = controls[1].closest('li')!;
     await act(async () => { fireEvent.click(within(card).getByText('Usuń')); });
-    assignments = (await cruiseRepository.getById(cruise.id))!.mealPlan.getRecipeAssignments({ day: 1, slot: MealType.DINNER });
-    expect(assignments.map(a => a.recipe.name)).toEqual([recipe.name]);
+    expect((await read()).map(a => a.portions)).toEqual([1]);
   });
-  it('should reorder in both directions and move across days and slots with one write per move', async () => {
-    const cruise = makeCruise('Cruise').updateMealPlan(plan => plan.addRecipe({ day: 2, slot: MealType.SUPPER, recipe, portions: 3 }));
+  it('should label a matching variant without marking the base as vegan', () => {
+    const data = book.toJSON();
+    activeBook = new Cookbook({ ...data, supplies: data.supplies.map(item =>
+      item.id === 'sól' ? { ...item, isVegan: false } : item) });
+    render(<RecipeList selectedRecipieId={null} onSelectRecipie={() => undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Wegańskie', hidden: true }));
+    const item = screen.getByText('Zupa').closest('li')!;
+    expect(within(item).getByText('Pasujące warianty: Bez soli')).toBeTruthy();
+    expect(within(item).queryByText('Wegańskie')).toBeNull();
+  });
+
+  it('should bind a new cruise by tapping a recipe in the phone meal picker', async () => {
+    const cruise = Cruise.createNew('Rejs', 1, crew);
     await cruiseRepository.save(cruise);
     render(<CruiseProvider cruiseId={cruise.id}><CruiseMenuTab /></CruiseProvider>);
-    await screen.findAllByText('Edytuj składniki');
+    fireEvent.click(await screen.findByText('Dodaj przepis'));
+    fireEvent.change(screen.getByLabelText('Dodaj do posiłku'), { target: { value: MealType.SUPPER } });
+    await act(async () => { fireEvent.click(screen.getByText(recipe.name)); });
+    const saved = (await cruiseRepository.getById(cruise.id))!;
+    expect(saved.cookbookId).toBe(book.cookbookId);
+    expect(saved.mealPlan.days[0].recipes[0].mealSlot).toBe(MealType.SUPPER);
+  });
+
+  it('should reorder in both directions and move across days and slots with one write per move', async () => {
+    const cruise = makeCruise('Cruise').updateMealPlan(plan => plan.addRecipe({ day: 2, slot: MealType.SUPPER, recipe, portions: 3 }), book);
+    await cruiseRepository.save(cruise);
+    render(<CruiseProvider cruiseId={cruise.id}><CruiseMenuTab /></CruiseProvider>);
+    await screen.findAllByLabelText('Zwiększ liczbę porcji');
     const write = jest.spyOn(Storage.prototype, 'setItem');
     const assignments = async (day: number, slot: MealType) => (await cruiseRepository.getById(cruise.id))!.mealPlan.getRecipeAssignments({ day, slot });
     const drop = async (source: Awaited<ReturnType<typeof assignments>>[number], day: number, slot: MealType, targetDay: number, targetSlot: MealType, before?: Awaited<ReturnType<typeof assignments>>[number]) => {
@@ -146,18 +180,18 @@ describe('cruise UI', () => {
     expect(write).toHaveBeenCalledTimes(3);
   });
 
-  it('should keep an invalid recipe draft open without writing storage', async () => {
+  it('should keep the previous hash on cancellation and updates only after confirmation', async () => {
     const cruise = makeCruise('Cruise');
     await cruiseRepository.save(cruise);
-    render(<CruiseProvider cruiseId={cruise.id}><CruiseMenuTab /></CruiseProvider>);
-    fireEvent.click((await screen.findAllByText('Edytuj składniki'))[0]);
-    const dialog = screen.getByText('Zapisz').closest('.container-white') as HTMLElement;
-    while (within(dialog).queryAllByText('-').length) fireEvent.click(within(dialog).getAllByText('-')[0]);
-    const write = jest.spyOn(Storage.prototype, 'setItem');
-    await act(async () => { fireEvent.click(within(dialog).getByText('Zapisz')); });
-    expect(within(dialog).getByRole('alert').textContent).toContain('at least one ingredient');
-    expect(within(dialog).getByText('Zapisz')).toBeTruthy();
-    expect(write).not.toHaveBeenCalled();
+    activeBook = new Cookbook({ ...book.toJSON(), author: 'Kasia' });
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    render(<CruiseProvider cruiseId={cruise.id}><CruiseDetail /></CruiseProvider>);
+    const update = await screen.findByText('Aktualizuj rejs z książki kucharskiej');
+    await act(async () => { fireEvent.click(update); });
+    expect((await cruiseRepository.getById(cruise.id))!.cookbookHash).toBe(book.cookbookHash);
+    await act(async () => { fireEvent.click(update); });
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect((await cruiseRepository.getById(cruise.id))!.cookbookHash).toBe(activeBook.cookbookHash);
   });
 
   it('should reset edit form when the actual route changes cruise', async () => {
@@ -283,10 +317,10 @@ describe('cruise UI', () => {
   });
 
   it('should cancel or confirm a supply scaling collision and merge base amounts', async () => {
-    const supply = supplyCatalog.nonIngredients[0];
+    const supply = book.catalog.nonIngredients[0];
     const cruise = makeCruise('Cruise')
-      .updateSupplies(supplies => supplies.add({ id: supply.id, amount: 3, isPerPerson: false, isPerDay: false }))
-      .updateSupplies(supplies => supplies.add({ id: supply.id, amount: 5, isPerPerson: true, isPerDay: false }));
+      .updateSupplies(supplies => supplies.add({ id: supply.id, amount: 3, isPerPerson: false, isPerDay: false }), book)
+      .updateSupplies(supplies => supplies.add({ id: supply.id, amount: 5, isPerPerson: true, isPerDay: false }), book);
     await cruiseRepository.save(cruise);
     const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     render(<CruiseProvider cruiseId={cruise.id}><CruiseSuppliesTab /></CruiseProvider>);
