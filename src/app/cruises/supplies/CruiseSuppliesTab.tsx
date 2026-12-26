@@ -1,13 +1,15 @@
 'use client';
 
+import { useCookbook } from '@/app/cookbook/CookbookProvider';
 import { useState, useEffect } from 'react';
 import { groupSuppliesByCategory, type AdditionalSupplyCategoryGroup, type CategoryGroup } from '../../../model/cruise/supplies';
-import { supplyCatalog } from '../../../data/supplyRepository';
 import { declineUnit } from '../../../utils/polishDeclension';
 import IngredientAmountEditor from '@/components/IngredientAmountEditor';
 import { useCruise } from '@/app/cruises/CruiseProvider';
 
 export default function CruiseSuppliesTab() {
+  const { book, available } = useCookbook();
+  const supplyCatalog = book.catalog;
   const [showIngredients, setShowIngredients] = useState<boolean>(false);
   const [filterText, setFilterText] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
@@ -25,16 +27,16 @@ export default function CruiseSuppliesTab() {
     setSuppliesByCategory(grouped);
     // Reset category filter when changing ingredient type
     setSelectedCategory('');
-  }, [showIngredients]);
+  }, [showIngredients, supplyCatalog]);
 
   // Group shopping list items by category using domain function
   useEffect(() => {
-    const groupedShoppingList = cruise.supplies.groupByCategory(supplyCatalog);
+    const groupedShoppingList = cruise.supplies.groupByCategory(cruise.catalog);
     setShoppingListByCategory(groupedShoppingList);
   }, [cruise]);
 
   const handleAddSupply = (supplyId: string) => {
-     void setCruise(current => current.updateSupplies(supplies => supplies.add({ id: supplyId, amount: 1, isPerDay: false, isPerPerson: false })));
+     void setCruise(current => current.updateSupplies(supplies => supplies.add({ id: supplyId, amount: 1, isPerDay: false, isPerPerson: false }), book));
   };
 
   const handleUpdateAmount = (supplyId: string, amount: number, isPerPerson: boolean, isPerDay: boolean) => {
@@ -54,7 +56,7 @@ export default function CruiseSuppliesTab() {
       const existingAmount = current.supplies.amountFor(supplyId, newIsPerPerson, newIsPerDay);
       if (existingAmount !== null) {
         const confirmed = window.confirm(
-          `Zmiana flag spowoduje połączenie z istniejącym wpisem (${existingAmount} ${declineUnit('sztuki', existingAmount)}). Czy chcesz kontynuować?`
+          `Zmiana flag spowoduje połączenie z istniejącym wpisem (${existingAmount} ${declineUnit(current.catalog.getById(supplyId)!.unit, existingAmount)}). Czy chcesz kontynuować?`
         );
         if (!confirmed) return current;
       }
@@ -146,6 +148,7 @@ export default function CruiseSuppliesTab() {
                             <span className="text-muted-light ml-2">({supply.unit})</span>
                           </div>
                           <button
+                            disabled={!!cruise.catalogError(available ? book : undefined)}
                             onClick={() => handleAddSupply(supply.id)}
                             className="btn-add btn-small"
                             title="Dodaj do listy zakupów"

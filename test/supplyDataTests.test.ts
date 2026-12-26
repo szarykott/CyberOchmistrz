@@ -1,5 +1,5 @@
-import { supplyCatalog } from '../src/data/supplyRepository';
-import { Supply } from '../src/model/supply';
+import { supplyCatalog } from './fixtures/supplyRepository';
+import { Supply } from '../src/model/cookbook';
 import { groupSuppliesByCategory, type CategoryGroup } from '../src/model/cruise/supplies';
 
 describe('supplyData functions', () => {

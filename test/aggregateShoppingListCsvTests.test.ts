@@ -1,5 +1,5 @@
 import { AggregatedItem, AggregatedShoppingList } from '../src/model/cruise/shoppingList';
-import { Supply } from '../src/model/supply';
+import { Supply } from '../src/model/cookbook/supply';
 import { generateShoppingListCSV } from '../src/model/cruise/shoppingList';
 
 describe('generateShoppingListCSV', () => {
@@ -15,6 +15,7 @@ describe('generateShoppingListCSV', () => {
   const createMockAggregatedItem = (supply: Supply, amount: number): AggregatedItem => ({
     supply,
     amount,
+    purchase: { amount, unit: supply.unit, approximate: false },
     sources: []
   });
 

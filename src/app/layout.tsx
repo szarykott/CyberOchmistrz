@@ -1,3 +1,4 @@
+import { CookbookProvider } from './cookbook/CookbookProvider';
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -26,13 +27,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="pl">
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <nav className="border-b">
           <div className="container mx-auto py-4 px-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center flex-wrap gap-3 justify-between">
               <div className="flex items-center gap-3">
                 <Image
                   src={logo}
@@ -43,7 +44,8 @@ export default function RootLayout({
                   Cyber Ochmistrz
                 </Link>
               </div>
-              <div className="flex gap-6">
+              <div className="flex flex-wrap gap-4">
+                <Link href="/cookbook" className="text-link">Książka</Link>
                 <Link href="/recipes" className="text-link">
                   Przepisy
                 </Link>
@@ -57,7 +59,7 @@ export default function RootLayout({
             </div>
           </div>
         </nav>
-        {children}
+        <CookbookProvider>{children}</CookbookProvider>
       </body>
     </html>
   );

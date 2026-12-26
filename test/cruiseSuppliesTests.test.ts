@@ -1,8 +1,8 @@
-import { supplyCatalog } from '../src/data/supplyRepository';
+import { supplyCatalog } from './fixtures/supplyRepository';
 import { Cruise, CruiseSupply } from '../src/model/cruise';
-import { makeCrewMembers } from './cruiseTestHarness';
+import { makeCrewMembers, makeTestBook } from './cruiseTestHarness';
 
-jest.mock('../src/data/supplies.json', () => [
+jest.mock('./fixtures/supplies.json', () => [
   { id: 'woda_butelkowana', name: 'Woda butelkowana', unit: 'litry', category: 'napoje', isIngredient: false },
   { id: 'herbata', name: 'Herbata czarna', unit: 'torebka', category: 'napoje', isIngredient: false },
   { id: 'kawa', name: 'Kawa', unit: 'gramy', category: 'napoje', isIngredient: false },
@@ -10,12 +10,15 @@ jest.mock('../src/data/supplies.json', () => [
   { id: 'papier_toaletowy', name: 'Papier toaletowy', unit: 'rolki', category: 'środki czystości', isIngredient: false },
   { id: 'płyn_do_naczyń', name: 'Płyn do naczyń', unit: 'sztuki', category: 'środki czystości', isIngredient: false },
   { id: 'ręcznik_papierowy', name: 'Ręcznik papierowy', unit: 'rolki', category: 'środki czystości', isIngredient: false },
-  { id: 'worki_na_śmieci_120L', name: 'Worki na śmieci 120L', unit: 'sztuki', category: 'środki czystości', isIngredient: false },
-  { id: 'worki_na_śmieci_30L', name: 'Worki na śmieci 30L', unit: 'sztuki', category: 'środki czystości', isIngredient: false },
+  { id: 'worki_na_śmieci_120l', name: 'Worki na śmieci 120l', unit: 'sztuki', category: 'środki czystości', isIngredient: false },
+  { id: 'worki_na_śmieci_30l', name: 'Worki na śmieci 30l', unit: 'sztuki', category: 'środki czystości', isIngredient: false },
   { id: 'zapalniczka', name: 'Zapalniczka', unit: 'sztuki', category: 'inne', isIngredient: false },
 ]);
 
 describe('cruiseSupplies', () => {
+  const book = makeTestBook([], ['woda_butelkowana', 'papier_toaletowy', 'mydło', 'water',
+    'worki_na_śmieci_120l', 'worki_na_śmieci_30l', 'płyn_do_naczyń', 'ręcznik_papierowy',
+    'herbata', 'kawa', 'zapalniczka', 'unknown-supply']);
   const supply = (id: string, amount: number, perPerson: boolean, perDay: boolean) =>
     expect.objectContaining({ id, amount, isPerPerson: perPerson, isPerDay: perDay });
 
@@ -23,14 +26,14 @@ describe('cruiseSupplies', () => {
     supplies.find(s => s.id === id && s.isPerPerson === perPerson && s.isPerDay === perDay);
 
   const setupTestCruise = (opts?: { supplies?: CruiseSupply[]; length?: number; crew?: number }): Cruise =>
-    Cruise.createNew('Rejs na Mazury 2024', opts?.length ?? 7, makeCrewMembers(opts?.crew ?? 4), undefined, opts?.supplies);
+    Cruise.createNew('Rejs na Mazury 2024', opts?.length ?? 7, makeCrewMembers(opts?.crew ?? 4), undefined, opts?.supplies, undefined, book);
 
   // upsertAdditionalSupply overwrites the amount for a matching (id, isPerPerson, isPerDay) entry
   describe('upsertAdditionalSupply (insert)', () => {
     it('should add a new non-ingredient supply to a cruise', () => {
       let cruise = setupTestCruise();
 
-      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 7, isPerPerson: false, isPerDay: false }));
+      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 7, isPerPerson: false, isPerDay: false }), book);
 
       expect(cruise.supplies.entries).toHaveLength(1);
       expect(cruise.supplies.entries[0]).toEqual(supply('papier_toaletowy', 7, false, false));
@@ -41,7 +44,7 @@ describe('cruiseSupplies', () => {
         supplies: [{ id: 'woda_butelkowana', amount: 10, isPerPerson: false, isPerDay: false }],
       });
 
-      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 15, isPerPerson: false, isPerDay: false }));
+      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 15, isPerPerson: false, isPerDay: false }), book);
 
       expect(cruise.supplies.entries).toHaveLength(1);
       // overwrite, not additive: 10 replaced by 15
@@ -52,9 +55,9 @@ describe('cruiseSupplies', () => {
       let cruise = setupTestCruise();
 
       cruise = cruise
-        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 5, isPerPerson: false, isPerDay: false }))
-        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 10, isPerPerson: false, isPerDay: false }))
-        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 8, isPerPerson: false, isPerDay: false }));
+        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 5, isPerPerson: false, isPerDay: false }), book)
+        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 10, isPerPerson: false, isPerDay: false }), book)
+        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 8, isPerPerson: false, isPerDay: false }), book);
 
       expect(cruise.supplies.entries).toHaveLength(1);
       // last write wins: final upsert of 8
@@ -64,7 +67,7 @@ describe('cruiseSupplies', () => {
     it('should add a supply to a cruise that starts with no additional supplies', () => {
       let cruise = setupTestCruise();
 
-      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'mydło', amount: 4, isPerPerson: false, isPerDay: false }));
+      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'mydło', amount: 4, isPerPerson: false, isPerDay: false }), book);
 
       expect(cruise.supplies.entries).toHaveLength(1);
       expect(cruise.supplies.entries[0]).toEqual(supply('mydło', 4, false, false));
@@ -80,7 +83,7 @@ describe('cruiseSupplies', () => {
         ],
       });
 
-      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 10, isPerPerson: false, isPerDay: false }));
+      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 10, isPerPerson: false, isPerDay: false }), book);
 
       expect(cruise.supplies.entries).toHaveLength(2);
       expect(findSupply(cruise.supplies.entries, 'papier_toaletowy')?.amount).toBe(10);
@@ -90,7 +93,7 @@ describe('cruiseSupplies', () => {
     it('should add a new entry if the cruise has no additional supplies', () => {
       let cruise = setupTestCruise();
 
-      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 10, isPerPerson: false, isPerDay: false }));
+      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 10, isPerPerson: false, isPerDay: false }), book);
 
       expect(cruise.supplies.entries).toHaveLength(1);
       expect(cruise.supplies.entries[0]).toEqual(supply('papier_toaletowy', 10, false, false));
@@ -101,7 +104,7 @@ describe('cruiseSupplies', () => {
         supplies: [{ id: 'woda_butelkowana', amount: 20, isPerPerson: false, isPerDay: false }],
       });
 
-      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 10, isPerPerson: false, isPerDay: false }));
+      cruise = cruise.updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 10, isPerPerson: false, isPerDay: false }), book);
 
       expect(cruise.supplies.entries).toHaveLength(2);
       expect(cruise.supplies.entries).toEqual(expect.arrayContaining([
@@ -115,8 +118,8 @@ describe('cruiseSupplies', () => {
     it('should add amounts and find supplies by their complete scaling key', () => {
       const fixed = { id: 'water', amount: 3, isPerPerson: false, isPerDay: false };
       const daily = { ...fixed, amount: 7, isPerDay: true };
-      const cruise = setupTestCruise({ supplies: [] }).updateSupplies(supplies => supplies.add(fixed))
-        .updateSupplies(supplies => supplies.add(daily)).updateSupplies(supplies => supplies.add({ ...fixed, amount: 2 }));
+      const cruise = setupTestCruise({ supplies: [] }).updateSupplies(supplies => supplies.add(fixed), book)
+        .updateSupplies(supplies => supplies.add(daily), book).updateSupplies(supplies => supplies.add({ ...fixed, amount: 2 }), book);
       expect(cruise.supplies.amountFor('water', false, false)).toBe(5);
       expect(cruise.supplies.amountFor('water', false, true)).toBe(7);
       expect(cruise.supplies.amountFor('water', true, false)).toBeNull();
@@ -249,8 +252,8 @@ describe('cruiseSupplies', () => {
           { id: 'papier_toaletowy', amount: 15, isPerPerson: false, isPerDay: false },
           { id: 'mydło', amount: 6, isPerPerson: false, isPerDay: false },
           { id: 'płyn_do_naczyń', amount: 2, isPerPerson: false, isPerDay: false },
-          { id: 'worki_na_śmieci_120L', amount: 20, isPerPerson: false, isPerDay: false },
-          { id: 'worki_na_śmieci_30L', amount: 30, isPerPerson: false, isPerDay: false },
+          { id: 'worki_na_śmieci_120l', amount: 20, isPerPerson: false, isPerDay: false },
+          { id: 'worki_na_śmieci_30l', amount: 30, isPerPerson: false, isPerDay: false },
           { id: 'ręcznik_papierowy', amount: 5, isPerPerson: false, isPerDay: false },
           { id: 'zapalniczka', amount: 3, isPerPerson: false, isPerDay: false },
           { id: 'herbata', amount: 20, isPerPerson: false, isPerDay: false },
@@ -259,8 +262,8 @@ describe('cruiseSupplies', () => {
       });
 
       cruise = cruise
-        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 80, isPerPerson: false, isPerDay: false }))
-        .updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 20, isPerPerson: false, isPerDay: false }));
+        .updateSupplies(supplies => supplies.upsert({ id: 'woda_butelkowana', amount: 80, isPerPerson: false, isPerDay: false }), book)
+        .updateSupplies(supplies => supplies.upsert({ id: 'papier_toaletowy', amount: 20, isPerPerson: false, isPerDay: false }), book);
 
       expect(findSupply(cruise.supplies.entries, 'woda_butelkowana')?.amount).toBe(80);
       expect(findSupply(cruise.supplies.entries, 'papier_toaletowy')?.amount).toBe(20);
@@ -274,7 +277,7 @@ describe('cruiseSupplies', () => {
       expect(findSupply(finalSupplies, 'ręcznik_papierowy')).toBeUndefined();
       expect(findSupply(finalSupplies, 'zapalniczka')).toBeUndefined();
 
-      for (const expectedId of ['woda_butelkowana', 'papier_toaletowy', 'mydło', 'płyn_do_naczyń', 'worki_na_śmieci_120L', 'worki_na_śmieci_30L', 'herbata', 'kawa']) {
+      for (const expectedId of ['woda_butelkowana', 'papier_toaletowy', 'mydło', 'płyn_do_naczyń', 'worki_na_śmieci_120l', 'worki_na_śmieci_30l', 'herbata', 'kawa']) {
         expect(findSupply(finalSupplies, expectedId)).toBeDefined();
       }
     });

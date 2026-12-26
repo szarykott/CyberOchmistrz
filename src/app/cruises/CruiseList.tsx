@@ -1,5 +1,6 @@
 'use client';
 
+
 import { useState, useEffect, useRef } from 'react';
 import { cruiseRepository } from '../../data/cruiseRepository';
 import Link from 'next/link';
@@ -39,6 +40,7 @@ export default function CruiseList() {
     setIsImporting(true);
     try {
       const cruise = await cruiseRepository.importFromFile(file);
+
       const existing = await cruiseRepository.getById(cruise.id);
       if (existing) {
         const confirmed = window.confirm('Rejs o tej nazwie już istnieje. Nadpisać?');

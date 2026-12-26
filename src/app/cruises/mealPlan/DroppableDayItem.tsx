@@ -1,12 +1,12 @@
 'use client';
 
-import { supplyCatalog } from '../../../data/supplyRepository';
+import { useCruise } from '../CruiseProvider';
 
 import { useDroppable } from '@dnd-kit/core';
 import { getMealCoverage, MealCoverage } from '../../../model/cruise/mealPlan/cruiseDietCoverage';
 import { CrewMember } from '../../../model/cruise/crew'
 import { CruiseDayRecipe } from '@/model/cruise';
-import { MealType } from '@/model/recipe';
+import { MealType } from '@/model/cookbook/recipe';
 
 const MEAL_SLOT_DOTS: { slot: MealType; label: string }[] = [
   { slot: MealType.BREAKFAST, label: 'Śniadanie' },
@@ -33,6 +33,7 @@ export default function DroppableDayItem({
   onClick,
   startDate,
 }: DroppableDayItemProps) {
+  const supplyCatalog = useCruise().cruise.catalog;
   const { setNodeRef } = useDroppable({
     id: `day-list-${dayNumber}`,
     data: {

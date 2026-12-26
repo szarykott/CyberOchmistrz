@@ -9,6 +9,11 @@ const unitDeclensions: Record<string, DeclensionForms> = {
   'gramy': { singular: 'gram', paucal: 'gramy', plural: 'gramów' },
   'mililitry': { singular: 'mililitr', paucal: 'mililitry', plural: 'mililitrów' },
   'ząbki': { singular: 'ząbek', paucal: 'ząbki', plural: 'ząbków' },
+  'ząbek': { singular: 'ząbek', paucal: 'ząbki', plural: 'ząbków' },
+  'główka': { singular: 'główka', paucal: 'główki', plural: 'główek' },
+  'rolka': { singular: 'rolka', paucal: 'rolki', plural: 'rolek' },
+  'opakowanie': { singular: 'opakowanie', paucal: 'opakowania', plural: 'opakowań' },
+  'sztuka': { singular: 'sztuka', paucal: 'sztuki', plural: 'sztuk' },
   'rolki': { singular: 'rolka', paucal: 'rolki', plural: 'rolek' },
   'tabliczka': { singular: 'tabliczka', paucal: 'tabliczki', plural: 'tabliczek' },
   'załogant': { singular: 'załogant', paucal: 'załoganci', plural: 'załogantów' },
@@ -16,7 +21,7 @@ const unitDeclensions: Record<string, DeclensionForms> = {
 };
 
 export function declineUnit(unit: string, amount: number): string {
-  const declension = unitDeclensions[unit];
+  const declension = Object.hasOwn(unitDeclensions, unit) ? unitDeclensions[unit] : undefined;
   if (!declension) {
     return unit; // fallback to original unit if not defined
   }
