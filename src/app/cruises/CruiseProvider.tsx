@@ -1,4 +1,4 @@
-import { useCookbook } from '@/app/cookbook/CookbookProvider';
+import { CookbookScope, useCookbook } from '@/app/cookbook/CookbookProvider';
 
 import { createContext, ReactNode, useContext, useEffect, useState, useRef } from 'react';
 import { Cruise } from '@/model/cruise';
@@ -6,6 +6,7 @@ import { cruiseRepository } from '@/data/cruiseRepository';
 
 type CruiseContextValue = {
   cruise: Cruise,
+  selectBook: (id: string) => void,
   setCruise: (update: (cruise: Cruise) => Cruise) => Promise<void>
 }
 
@@ -18,6 +19,8 @@ const CruiseContext = createContext<CruiseContextValue>(null!);
 
 export function CruiseProvider({ cruiseId, children }: CruiseProviderProps) {
 
+  const { entries } = useCookbook();
+  const [selectedId, selectBook] = useState('');
   const [cruise, setCruiseState] = useState<Cruise>();
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -58,13 +61,17 @@ export function CruiseProvider({ cruiseId, children }: CruiseProviderProps) {
   if (loadError) return <p role="alert" className="error-text">{loadError}</p>;
   if (!cruise) return <p role="status">Wczytywanie rejsu…</p>;
 
-  const value: CruiseContextValue = {cruise, setCruise};
+  const id = cruise.cookbookId ?? selectedId;
+  const entry = !id && entries.length === 1 ? entries[0] : entries.find(item => item.book.cookbookId === id);
 
   return (
-  <CruiseContext.Provider value={value}>
-    {saveError && <p role="alert" className="error-text">{saveError}</p>}
-    {children}
-  </CruiseContext.Provider>)
+    <CruiseContext.Provider value={{ cruise, setCruise, selectBook }}>
+      <CookbookScope book={entry?.book}>
+        {saveError && <p role="alert" className="error-text">{saveError}</p>}
+        {children}
+      </CookbookScope>
+    </CruiseContext.Provider>
+  );
 }
 
 export function useCruise(): CruiseContextValue {

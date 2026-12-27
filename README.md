@@ -260,7 +260,7 @@ Product and recipe names are unique within their respective lists. Matching igno
 
 Choose a measurement dimension and culinary unit per product. Use compatible units in recipes. Optional purchase estimates belong to an individual product (for example one garlic head for ten cloves). Each named variant lists only changes to the base recipe. Fill both product columns for substitutions, only the original for omissions or only the new product for additions. Specify a per-person amount and unit for every new ingredient. Instructions apply to all variants.
 
-The first recipe or additional supply binds a cruise to one cookbook UUID and the SHA-256 hash of its complete normalized content. Ingredient exclusions become available after binding. Any content change, including an unused new recipe, blocks further catalog additions until an explicit whole-cruise update or reloading the same version. A different UUID also prevents updates. Missing dependencies and incompatible supply units block the entire update. Existing cruises use local copies even without the source workbook. Old cruise storage is left unused.
+Choose a cookbook in the cruise when the library contains several books. A single entry is preselected. The first recipe or additional supply binds a cruise to one cookbook UUID and the SHA-256 hash of its complete normalized content. Reopening resolves that UUID independently of the book selected for browsing. Ingredient exclusions become available after binding. Any content change, including an unused new recipe, blocks further catalog additions until an explicit whole-cruise update or reloading the same version. A different UUID also prevents updates. Missing dependencies and incompatible supply units block the entire update. Existing cruises use local copies even without the source workbook. Old cruise storage is left unused.
 
 ```mermaid
 flowchart LR
@@ -268,7 +268,7 @@ flowchart LR
     Import --> Preview[Review diagnostics]
     Preview -->|Confirm by UUID| Cookbook[Local library]
     Cookbook <--> Storage[Browser storage]
-    Cookbook -->|First use or matching UUID and hash| Cruise[Local snapshots]
+    Cookbook -->|Cruise selection or matching UUID and hash| Cruise[Local snapshots]
     Cookbook -->|Same UUID and confirmed full update| Cruise
     Cruise --> Shopping[Shopping, menu and diet coverage]
 ```

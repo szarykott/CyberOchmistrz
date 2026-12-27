@@ -28,12 +28,14 @@ import { useCruise } from '@/app/cruises/CruiseProvider';
 
 export default function CruiseMenuTab() {
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
-  const { book, available } = useCookbook();
+  const { book, available, entries } = useCookbook();
   const { cruise, setCruise } = useCruise();
   const [mobileView, setMobileView] = useState<'days' | 'details' | 'recipes'>('days');
 
   const [slot, setSlot] = useState(MealType.DINNER);
-  const blocked = cruise.catalogError(available ? book : undefined);
+  const blocked = !available && !cruise.cookbookId && entries.length
+    ? 'Wybierz książkę kucharską rejsu.'
+    : cruise.catalogError(available ? book : undefined);
 
   async function addToSelectedMeal(recipe: RecipeAssignment['recipe']) {
     if (selectedDay === null || blocked) return;

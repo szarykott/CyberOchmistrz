@@ -30,6 +30,14 @@ export function useCookbook() {
   return value;
 }
 
+export function CookbookScope({ book, children }: { book?: Cookbook; children: ReactNode }) {
+  const library = useCookbook();
+  const [empty] = useState(() => Cookbook.empty('Brak książki'));
+  return <Context.Provider value={{ ...library, book: book ?? empty, available: !!book }}>
+    {children}
+  </Context.Provider>;
+}
+
 export function CookbookProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<LibraryEntry[]>();
   const [empty] = useState(() => Cookbook.empty('Brak książki'));

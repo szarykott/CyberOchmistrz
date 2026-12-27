@@ -2,6 +2,7 @@
 
 import { useCookbook } from '../cookbook/CookbookProvider';
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import CruiseSuppliesTab from './supplies/CruiseSuppliesTab';
 import ShoppingListTab from './supplies/ShoppingListTab';
@@ -11,9 +12,10 @@ import { useCruise } from './CruiseProvider';
 
 export default function CruiseDetail() {
   const router = useRouter();
-  const { cruise, setCruise } = useCruise();
-  const { book, available } = useCookbook();
-  const blocked = cruise.catalogError(available ? book : undefined);
+  const { cruise, setCruise, selectBook } = useCruise();
+  const { book, available, entries } = useCookbook();
+  const choosing = !cruise.cookbookId && entries.length > 1;
+  const blocked = choosing ? undefined : cruise.catalogError(available ? book : undefined);
   const canUpdate = available && cruise.cookbookId === book.cookbookId && cruise.cookbookHash !== book.cookbookHash;
 
   async function updateCookbook() {
@@ -66,8 +68,23 @@ export default function CruiseDetail() {
         </div>
       </div>
 
+      {choosing ? <label className="block p-3 text-sm">
+        Książka kucharska rejsu
+        <select className="input-field mt-1 max-w-full" value={available ? book.cookbookId : ''}
+          onChange={event => selectBook(event.target.value)}>
+          <option value="">Wybierz książkę</option>
+          {entries.map(({ book: candidate }) => <option key={candidate.cookbookId} value={candidate.cookbookId}>
+            {candidate.name} · {candidate.cookbookId}
+          </option>)}
+        </select>
+        Pierwszy przepis lub dodatkowy zapas przypisze książkę do rejsu.
+      </label> : available && <p className="px-3 py-2 text-sm break-words">
+        Książka kucharska: {cruise.cookbookName ?? book.name}
+      </p>}
       {blocked && <section role="status" className="p-3 text-sm space-y-2">
-        <p>{blocked}</p>
+        <p className="break-words">{blocked}</p>
+        {!available && cruise.cookbookId && <p className="break-all">ID książki: {cruise.cookbookId}</p>}
+        <Link className="text-link block py-2" href="/cookbook">Książki kucharskie</Link>
         {canUpdate && <>
           <button type="button" className="btn-primary" onClick={updateCookbook}>Aktualizuj rejs z książki kucharskiej</button>
         </>}
