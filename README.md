@@ -57,7 +57,7 @@ CyberOchmistrz/
 ├── .github/workflows/         # PR checks and gh-pages deployment
 ├── .vscode/                   # Debug launch configs for Next.js
 ├── docs/                      # Domain documentation and Mermaid entity diagrams
-├── public/                    # PWA manifest, static SVGs, sample cookbook.xlsx
+├── public/                    # PWA manifest, static SVGs, sample cookbook.xlsx and empty cookbook-test.xlsx
 ├── scripts/
 │   ├── model-testing.mjs      # Standalone campaign CLI, supervision, reports and replay
 │   └── model-testing.test.mjs # CLI lifecycle and reproducer integration tests
