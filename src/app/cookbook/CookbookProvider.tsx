@@ -2,7 +2,7 @@
 
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { Cookbook } from '@/model/cookbook';
-import { cookbookRepository } from '@/data/cookbookRepository';
+import { cookbookRepository, LibraryEntry, libraryEntry } from '@/data/cookbookRepository';
 import { importCookbook } from '@/data/cookbookExcel';
 
 export async function sampleFile() {
@@ -17,11 +17,12 @@ async function initialize() {
   const sample = await importCookbook(await sampleFile());
   const current = cookbookRepository.load();
   if (current) return current;
-  cookbookRepository.save(sample);
-  return sample;
+  const entries = [libraryEntry(sample, 'sample')];
+  cookbookRepository.save(entries);
+  return entries;
 }
 
-const Context = createContext<{ book: Cookbook; available: boolean; save: (book: Cookbook) => void } | null>(null);
+const Context = createContext<{ book: Cookbook; available: boolean; entries: LibraryEntry[]; save: (entries: LibraryEntry[]) => void } | null>(null);
 
 export function useCookbook() {
   const value = useContext(Context);
@@ -30,29 +31,40 @@ export function useCookbook() {
 }
 
 export function CookbookProvider({ children }: { children: ReactNode }) {
-  const [book, setBook] = useState<Cookbook>();
+  const [entries, setEntries] = useState<LibraryEntry[]>();
+  const [empty] = useState(() => Cookbook.empty('Brak książki'));
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
-    initialize().then(value => { if (active) setBook(value); })
+    initialize().then(value => { if (active) setEntries(value); })
       .catch(reason => {
         if (active) {
           // Cruise snapshots and the import page remain accessible during recovery.
-          setBook(Cookbook.empty('Brak aktywnej książki'));
+          setEntries([]);
           setError(String(reason));
         }
       });
     return () => { active = false; };
   }, []);
 
-  function save(next: Cookbook) {
+  function save(next: LibraryEntry[]) {
+    const current = cookbookRepository.load() ?? [];
+    if (!entries || current.length !== entries.length || current.some((entry, index) => {
+      const expected = entries[index];
+      return entry.book.cookbookId !== expected.book.cookbookId ||
+        entry.cookbookHash !== expected.cookbookHash ||
+        entry.source !== expected.source || entry.filename !== expected.filename;
+    })) {
+      throw new Error('Biblioteka się zmieniła. Odśwież stronę przed zapisem.');
+    }
     cookbookRepository.save(next);
-    setBook(next);
+    setEntries(next);
     setError('');
   }
-  if (!book) return <p role="status" className="p-5">Wczytywanie książki…</p>;
-  return <Context.Provider value={{ book, available: !error, save }}>
-    {error && <p role="alert" className="p-4 break-words">Nie udało się otworzyć książki. {error} Wczytaj plik w zakładce „Książka kucharska”.</p>}
+  if (!entries) return <p role="status" className="p-5">Wczytywanie biblioteki…</p>;
+  const book = entries[0]?.book ?? empty;
+  return <Context.Provider value={{ book, available: entries.length > 0, entries, save }}>
+    {error && <p role="alert" className="p-4 break-words">Nie udało się otworzyć biblioteki. {error} Spróbuj ponownie po odświeżeniu strony.</p>}
     {children}
   </Context.Provider>;
 }

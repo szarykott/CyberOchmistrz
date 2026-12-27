@@ -45,7 +45,7 @@ export default function RootLayout({
                 </Link>
               </div>
               <div className="flex flex-wrap gap-4">
-                <Link href="/cookbook" className="text-link">Książka kucharska</Link>
+                <Link href="/cookbook" className="text-link">Książki kucharskie</Link>
                 <Link href="/cruises" className="text-link">
                   Rejsy
                 </Link>

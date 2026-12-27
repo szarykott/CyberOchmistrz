@@ -24,7 +24,7 @@ export default function Home() {
             className="btn-hero-primary"
             href="/cookbook"
           >
-            Książka kucharska
+            Książki kucharskie
           </Link>
           <Link
             className="btn-hero-secondary"
