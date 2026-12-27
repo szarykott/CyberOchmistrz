@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Cookbook, findCandidates } from '@/model/cookbook';
 import { importCookbook, independentCopy, migrateCookbook, migrateStoredCookbook } from '@/data/cookbookExcel';
 import { createTemplate } from '@/data/cookbookTemplate';
-import { cookbookRepository } from '@/data/cookbookRepository';
+import { cookbookRepository, libraryEntry, LibraryEntry } from '@/data/cookbookRepository';
 import { sampleFile, useCookbook } from './CookbookProvider';
 
 function download(data: ArrayBuffer, filename: string) {
@@ -58,9 +58,16 @@ function WorkbookInput({ label, select }: { label: string; select: (file: File) 
   </label>;
 }
 
+function sourceName(entry: LibraryEntry) {
+  if (entry.source === 'sample') return 'Wbudowany przykład';
+  if (entry.source === 'migrated') return 'Książka przeniesiona z tego urządzenia';
+  return 'Lokalny XLSX — ' + entry.filename;
+}
+
 export default function CookbookPage() {
-  const { book, available, save } = useCookbook();
-  const [preview, setPreview] = useState<Cookbook>();
+  const { entries, save } = useCookbook();
+  const [preview, setPreview] = useState<LibraryEntry>();
+  const existing = entries.find(entry => entry.book.cookbookId === preview?.book.cookbookId);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [legacy, setLegacy] = useState<string | null>(null);
@@ -68,6 +75,16 @@ export default function CookbookPage() {
     try { setLegacy(cookbookRepository.legacy()); }
     catch (reason) { setError(String(reason)); }
   }, []);
+
+  function persist(next: LibraryEntry[]) {
+    try {
+      save(next);
+      setPreview(undefined);
+      setError('');
+    } catch (reason) {
+      setError(String(reason));
+    }
+  }
 
   async function run(operation: () => Promise<void>) {
     setError('');
@@ -82,18 +99,36 @@ export default function CookbookPage() {
   }
 
   return <main className="mx-auto max-w-2xl p-4 space-y-5">
-    <h1 className="text-2xl font-bold">Książka kucharska</h1>
-    {available && <section className="container-white p-4 space-y-4">
-      <Summary book={book} />
-      <div className="flex flex-wrap gap-4">
-        <Link href="/recipes" className="text-link">Przepisy</Link>
-        <Link href="/supplies" className="text-link">Produkty</Link>
-      </div>
-    </section>}
+    <h1 className="text-2xl font-bold">Książki kucharskie</h1>
     {!preview && <fieldset disabled={busy} className="space-y-4 min-w-0">
       <WorkbookInput label="Importuj XLSX" select={file => run(async () =>
-        setPreview(await importCookbook(await file.arrayBuffer())))} />
-      <button className="btn-secondary" onClick={() => run(async () => setPreview(await importCookbook(await sampleFile())))}>
+        setPreview(libraryEntry(await importCookbook(await file.arrayBuffer()), 'local', file.name)))} />
+      {!entries.length && <p>Biblioteka jest pusta.</p>}
+      {entries.map(entry => <section key={entry.book.cookbookId} className="container-white p-4 space-y-3 break-words">
+        <Summary book={entry.book} />
+        <p>{sourceName(entry)} · Kopia lokalna · Aktualizacja ręczna</p>
+        <div className="flex flex-wrap gap-4 items-center">
+          {entry === entries[0] ? <>
+            <strong>Wybrana do przeglądania</strong>
+            <Link href="/recipes" className="text-link">Przepisy</Link>
+            <Link href="/supplies" className="text-link">Produkty</Link>
+          </> : <button className="btn-secondary" onClick={() =>
+            persist([entry, ...entries.filter(item => item !== entry)])}>Wybierz do przeglądania</button>}
+          <button className="text-link py-2" onClick={() => {
+            if (window.confirm('Usunąć „' + entry.book.name + '” z biblioteki? Rejsy i pliki pozostaną bez zmian.')) {
+              persist(entries.filter(item => item !== entry));
+            }
+          }}>Usuń z biblioteki</button>
+        </div>
+        <WorkbookInput label="Wczytaj kolejną wersję XLSX" select={file => run(async () => {
+          const next = await importCookbook(await file.arrayBuffer());
+          if (next.cookbookId !== entry.book.cookbookId) {
+            throw new Error('Plik ma inne ID książki. Użyj opcji „Importuj XLSX”, aby dodać osobną książkę.');
+          }
+          setPreview(libraryEntry(next, 'local', file.name));
+        })} />
+      </section>)}
+      <button className="btn-secondary" onClick={() => run(async () => setPreview(libraryEntry(await importCookbook(await sampleFile()), 'sample')))}>
         Przywróć przykładową książkę
       </button>
       <p>Rejs korzysta z wbudowanej książki?{' '}
@@ -103,8 +138,8 @@ export default function CookbookPage() {
         </a>, aby przygotować aktualizację w Excelu.
       </p>
       <section className="container-white p-4 space-y-4">
-        <h2 className="font-bold">Przygotuj książkę w Excelu</h2>
-        <p>Każdy pobrany szablon i każda niezależna kopia ma nowy identyfikator.
+        <h2 className="font-bold">Utwórz nową</h2>
+        <p>Uzupełnij plik w Excelu, a następnie wybierz „Importuj XLSX”. Każdy pobrany szablon i każda niezależna kopia ma nowy identyfikator.
           Aby zaktualizować książkę używaną w rejsie, edytuj jej oryginalny plik.
           Nowy przepis dodasz, kopiując arkusz „Szablon przepisu”.</p>
         <div className="flex flex-wrap gap-3">
@@ -126,12 +161,16 @@ export default function CookbookPage() {
     {busy && <p role="status">Przetwarzanie pliku…</p>}
     {preview && <fieldset disabled={busy} className="container-white p-4 space-y-3 min-w-0">
       <h2 className="font-bold">Podsumowanie importu</h2>
-      <Summary book={preview} />
-      <Warnings book={preview} />
-      <p>Import zastąpi aktywną książkę. Zachowaj oryginalny plik XLSX do dalszej edycji. Rejsy pozostaną bez zmian.</p>
+      <Summary book={preview.book} />
+      <Warnings book={preview.book} />
+      <p className="break-words">Źródło: {sourceName(preview)}</p>
+      {existing && <p className="break-words">To samo ID ma książka „{existing.book.name}” ({sourceName(existing)}).
+        {' '}{existing.cookbookHash === preview.cookbookHash ? 'Treść jest identyczna.' : 'Treść jest inna.'}
+        {' '}Zastąpisz jej kopię i źródło w bibliotece.</p>}
+      <p>Zachowaj oryginalny plik XLSX do dalszej edycji. Rejsy pozostaną bez zmian.</p>
       <div className="flex flex-wrap gap-3">
-        <button className="btn-primary" onClick={() => run(async () => { save(preview); setPreview(undefined); })}>
-          Zastąp aktywną książkę
+        <button className="btn-primary" onClick={() => persist([preview, ...entries.filter(item => item !== existing)])}>
+          {existing ? 'Zastąp książkę w bibliotece' : 'Dodaj do biblioteki'}
         </button>
         <button className="btn-secondary" onClick={() => { setPreview(undefined); setError(''); }}>Anuluj</button>
       </div>

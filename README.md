@@ -29,7 +29,7 @@ npm test             # Jest test suite
 
 **CyberOchmistrz** ("Cyber Steward") is a tool for a ship's second officer (ochmistrz) to prepare provisions for sailing cruises. Core features:
 
-1. **Cookbook** (`/cookbook`) — Validate and load XLSX, create templates or independent copies and browse products at `/supplies` and recipes at `/recipes` with ingredients, difficulty ratings, meal types
+1. **Cookbook library** (`/cookbook`) — Validate and load XLSX, create templates or independent copies and browse products at `/supplies` and recipes at `/recipes` with ingredients, difficulty ratings, meal types
 2. **Cruises** (`/cruises`) — Create cruises (name, required inclusive start and end dates, crew as tagged member list), assign recipes to each day by tapping a recipe on a phone or dragging on desktop with per-recipe portion count and meal slot, add extra supplies
 3. **Shopping list generation** — Aggregate ingredients from base and variant portions + additional supplies into a categorized shopping list with CSV export
 4. **Diet coverage check** — Per (day, mealSlot) max-flow analysis reports whether each meal feeds every crew member given their diet (omnivore / vegetarian / vegan) and per-member ingredient exclusions
@@ -57,7 +57,7 @@ CyberOchmistrz/
 ├── .github/workflows/         # PR checks and gh-pages deployment
 ├── .vscode/                   # Debug launch configs for Next.js
 ├── docs/                      # Domain documentation and Mermaid entity diagrams
-├── public/                    # PWA manifest, static SVGs, sample cookbook.xlsx
+├── public/                    # PWA manifest, static SVGs, sample cookbook.xlsx and empty cookbook-test.xlsx
 ├── scripts/
 │   ├── model-testing.mjs      # Standalone campaign CLI, supervision, reports and replay
 │   └── model-testing.test.mjs # CLI lifecycle and reproducer integration tests
@@ -256,19 +256,19 @@ mutation sandboxes are ignored by Git.
 
 Open `/cookbook` to get an Excel template or import a workbook. Keep your original file. To extend it, edit it in Excel, copy the recipe template as needed and import the file again. Preserve the hidden metadata. Ordinary copies retain the cookbook UUID. Use the independent copy action to give a separate book a fresh UUID.
 
-Product and recipe names are unique within their respective lists. Matching ignores case and redundant spaces and preserves diacritics. Similar names generate advisory warnings only. Correct every invalid reference in Excel. The active cookbook stays unchanged until a valid import is confirmed.
+Product and recipe names are unique within their respective lists. Matching ignores case and redundant spaces and preserves diacritics. Similar names generate advisory warnings only. Correct every invalid reference in Excel. The library keeps one version per UUID. Confirmation adds a book or replaces its matching entry and source. Select a book for browsing, load updates manually or remove its local copy without changing cruises.
 
 Choose a measurement dimension and culinary unit per product. Use compatible units in recipes. Optional purchase estimates belong to an individual product (for example one garlic head for ten cloves). Each named variant lists only changes to the base recipe. Fill both product columns for substitutions, only the original for omissions or only the new product for additions. Specify a per-person amount and unit for every new ingredient. Instructions apply to all variants.
 
-The first recipe or additional supply binds a cruise to one cookbook UUID and the SHA-256 hash of its complete normalized content. Ingredient exclusions become available after binding. Any content change, including an unused new recipe, blocks further catalog additions until an explicit whole-cruise update or reloading the same version. A different UUID also prevents updates. Missing dependencies and incompatible supply units block the entire update. Existing cruises use local copies even without the source workbook. Old cruise storage is left unused.
+Choose a cookbook in the cruise when the library contains several books. A single entry is preselected. The first recipe or additional supply binds a cruise to one cookbook UUID and the SHA-256 hash of its complete normalized content. Reopening resolves that UUID independently of the book selected for browsing. Ingredient exclusions become available after binding. Any content change, including an unused new recipe, blocks further catalog additions until an explicit whole-cruise update or reloading the same version. A different UUID also prevents updates. Missing dependencies and incompatible supply units block the entire update. Existing cruises use local copies even without the source workbook. Old cruise storage is left unused.
 
 ```mermaid
 flowchart LR
     Excel[User or sample XLSX] --> Import[Validate workbook]
     Import --> Preview[Review diagnostics]
-    Preview -->|Confirm| Cookbook
+    Preview -->|Confirm by UUID| Cookbook[Local library]
     Cookbook <--> Storage[Browser storage]
-    Cookbook -->|First use or matching UUID and hash| Cruise[Local snapshots]
+    Cookbook -->|Cruise selection or matching UUID and hash| Cruise[Local snapshots]
     Cookbook -->|Same UUID and confirmed full update| Cruise
     Cruise --> Shopping[Shopping, menu and diet coverage]
 ```
@@ -279,7 +279,7 @@ For manual acceptance on PC, iOS and Android, import a file, cancel once and the
 
 No state library (Redux, Zustand, etc.). Pattern:
 
-- **Cookbook:** `CookbookProvider` restores versioned JSON from localStorage. Only a missing book triggers installation of the sample XLSX. ExcelJS loads on demand. A confirmed replacement publishes the validated book after storage succeeds.
+- **Cookbook:** `CookbookProvider` restores versioned JSON from localStorage. It migrates the previous single book before installing a sample on first use. The first entry is selected for browsing. An intentionally empty library stays empty. ExcelJS loads on demand. A confirmed replacement publishes the validated book after storage succeeds.
 - **Persistent data:** `cruiseRepository` exposes asynchronous queries and writes. It uses `localStorage` in the browser and restores immutable `Cruise` instances before returning them.
 - **Restoration:** file imports and stored data are parsed as `unknown` and validated by `restoreCruise` in the cruise repository before use or persistence. Existing cruise IDs and recipe snapshots are preserved; new cruise IDs are UUIDs.
 - **Cruise state:** `Cruise` owns details and installs edits to `MealPlan`, `CruiseSupplies`, and `Crew`. Child operations return their own immutable values. Effective edits share untouched branches, and no-op edits return the original cruise. Forms apply drafts on save. Cruise forms derive duration from both dates and store the start date and duration. Older undated cruises remain usable and require dates when saving the details form. Assignments expose immutable recipe snapshots and use identity handles for edits, moves, and removal. Cruise JSON can include a local products array. `shoppingList.aggregate(cruise.catalog)` uses local products, as do dietary checks and Markdown exports. Each preparation sums quantities across variants before rounding counts up. Shopping totals combine preparations and scaled additional supplies before conversion to purchase units. The cruise provider applies changes in order and publishes each changed instance after a successful save.

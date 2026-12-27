@@ -1,10 +1,12 @@
 /** @jest-environment jsdom */
 import { TextEncoder } from 'node:util';
 import { Cookbook } from '../src/model/cookbook';
+import { CookbookProvider } from '../src/app/cookbook/CookbookProvider';
+import { cookbookRepository, libraryEntry } from '../src/data/cookbookRepository';
 import RecipeList from '../src/app/recipes/RecipeList';
 import CruiseDetail from '../src/app/cruises/CruiseDetail';
 import React, { useRef, useState } from 'react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render as renderUI, screen, within } from '@testing-library/react';
 import { CruiseProvider, useCruise } from '../src/app/cruises/CruiseProvider';
 import CruiseMenuTab from '../src/app/cruises/mealPlan/CruiseMenuTab';
 import CruiseSuppliesTab from '../src/app/cruises/supplies/CruiseSuppliesTab';
@@ -30,10 +32,15 @@ const book = new Cookbook({
     variants: [{ name: 'Bez soli', changes: [{ originalId: 'sól' }] }],
   }],
 });
-let activeBook = book;
-jest.mock('../src/app/cookbook/CookbookProvider', () => ({
-  useCookbook: () => ({ book: activeBook, available: true })
-}));
+function setLibrary(...books: Cookbook[]) {
+  cookbookRepository.save(books.map(value => libraryEntry(value, 'migrated')));
+}
+
+function render(ui: React.ReactElement) {
+  return renderUI(ui, { wrapper: CookbookProvider });
+}
+
+beforeEach(() => setLibrary(book));
 
 let routeId = '';
 jest.mock('next/navigation', () => ({
@@ -53,7 +60,7 @@ jest.mock('@dnd-kit/core', () => {
 const recipe = book.recipies[0];
 const crew = [{ id: 'crew', name: 'Anna', diet: 'omnivore' as const }];
 
-afterEach(() => { activeBook = book; cleanup(); localStorage.clear(); jest.restoreAllMocks(); });
+afterEach(() => { cleanup(); localStorage.clear(); jest.restoreAllMocks(); });
 
 function makeCruise(name: string) {
   return Cruise.createNew(name, 2, crew)
@@ -132,12 +139,13 @@ describe('cruise UI', () => {
     await act(async () => { fireEvent.click(within(card).getByText('Usuń')); });
     expect((await read()).map(a => a.portions)).toEqual([1]);
   });
-  it('should label a matching variant without marking the base as vegan', () => {
+  it('should label a matching variant without marking the base as vegan', async () => {
     const data = book.toJSON();
-    activeBook = new Cookbook({ ...data, supplies: data.supplies.map(item =>
+    const activeBook = new Cookbook({ ...data, supplies: data.supplies.map(item =>
       item.id === 'sól' ? { ...item, isVegan: false } : item) });
+    setLibrary(activeBook);
     render(<RecipeList selectedRecipieId={null} onSelectRecipie={() => undefined} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Wegańskie', hidden: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Wegańskie', hidden: true }));
     const item = screen.getByText('Zupa').closest('li')!;
     expect(within(item).getByText('Pasujące warianty: Bez soli')).toBeTruthy();
     expect(within(item).queryByText('Wegańskie')).toBeNull();
@@ -153,6 +161,39 @@ describe('cruise UI', () => {
     const saved = (await cruiseRepository.getById(cruise.id))!;
     expect(saved.cookbookId).toBe(book.cookbookId);
     expect(saved.mealPlan.days[0].recipes[0].mealSlot).toBe(MealType.SUPPER);
+  });
+
+  it('should bind the selected book on the first supply and resolve it again on reopening', async () => {
+    const cruise = Cruise.createNew('Rejs', 1, crew);
+    await cruiseRepository.save(cruise);
+    setLibrary(Cookbook.empty('Inna'), book);
+    const page = <CruiseProvider cruiseId={cruise.id}><CruiseDetail /></CruiseProvider>;
+    const first = render(page);
+    const selector = await screen.findByLabelText(/Książka kucharska rejsu/);
+    fireEvent.click(screen.getByText('Dodatkowe zakupy'));
+    expect(screen.queryByText('Papier')).toBeNull();
+    fireEvent.change(selector, { target: { value: book.cookbookId } });
+    expect((await cruiseRepository.getById(cruise.id))!.cookbookId).toBeUndefined();
+    const add = await screen.findByTitle('Dodaj do listy zakupów');
+    await act(async () => { fireEvent.click(add); });
+    expect((await cruiseRepository.getById(cruise.id))!.cookbookId).toBe(book.cookbookId);
+    expect(screen.queryByLabelText(/Książka kucharska rejsu/)).toBeNull();
+    first.unmount();
+    render(page);
+    fireEvent.click(await screen.findByText('Plan posiłków'));
+    fireEvent.click(screen.getByText('Dodaj przepis'));
+    expect(await screen.findByText('Zupa')).toBeTruthy();
+  });
+
+  it('should keep snapshots readable without substituting a different book', async () => {
+    const cruise = makeCruise('Rejs');
+    await cruiseRepository.save(cruise);
+    setLibrary(Cookbook.empty('Inna'));
+    render(<CruiseProvider cruiseId={cruise.id}><CruiseDetail /></CruiseProvider>);
+    expect(await screen.findByText(/Wczytaj książkę „Kambuz”/)).toBeTruthy();
+    expect(screen.queryByText('Aktualizuj rejs z książki kucharskiej')).toBeNull();
+    fireEvent.click(screen.getByText('Plan posiłków'));
+    expect(await screen.findAllByLabelText('Zwiększ liczbę porcji: Bez soli')).toHaveLength(2);
   });
 
   it('should reorder in both directions and move across days and slots with one write per move', async () => {
@@ -184,7 +225,10 @@ describe('cruise UI', () => {
   it('should keep the previous hash on cancellation and updates only after confirmation', async () => {
     const cruise = makeCruise('Cruise');
     await cruiseRepository.save(cruise);
-    activeBook = new Cookbook({ ...book.toJSON(), author: 'Kasia' });
+    const other = makeCruise('Other');
+    await cruiseRepository.save(other);
+    const activeBook = new Cookbook({ ...book.toJSON(), author: 'Kasia' });
+    setLibrary(Cookbook.empty('Inna'), activeBook);
     const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     render(<CruiseProvider cruiseId={cruise.id}><CruiseDetail /></CruiseProvider>);
     const update = await screen.findByText('Aktualizuj rejs z książki kucharskiej');
@@ -193,6 +237,7 @@ describe('cruise UI', () => {
     await act(async () => { fireEvent.click(update); });
     expect(confirm).toHaveBeenCalledTimes(2);
     expect((await cruiseRepository.getById(cruise.id))!.cookbookHash).toBe(activeBook.cookbookHash);
+    expect((await cruiseRepository.getById(other.id))!.cookbookHash).toBe(book.cookbookHash);
   });
 
   it('should reset edit form when the actual route changes cruise', async () => {
@@ -338,7 +383,7 @@ describe('cruise UI', () => {
   });
 
   it('should create a cruise with a member from the add form draft', async () => {
-    render(<AddCruiseForm />);
+    renderUI(<AddCruiseForm />);
     fireEvent.change(screen.getByLabelText('Data rozpoczęcia'), { target: { value: '2027-02-13' } });
     fireEvent.change(screen.getByLabelText('Data zakończenia'), { target: { value: '2027-02-20' } });
     screen.getByText('Długość rejsu: 8 dni');

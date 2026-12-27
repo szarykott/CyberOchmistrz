@@ -20,7 +20,7 @@ export function catalogError(binding?: CookbookBinding, book?: Cookbook | null):
       : 'Wczytaj książkę kucharską, aby dodawać pozycje do rejsu.';
   }
   if (binding && binding.cookbookHash !== book.cookbookHash) {
-    return 'Aktywna książka ma inną wersję. Rejs nadal korzysta z zapisanych danych, w tym informacji o dietach. Zaktualizuj cały rejs lub wczytaj poprzednio używaną wersję książki.';
+    return 'W bibliotece jest inna wersja książki. Rejs nadal korzysta z zapisanych danych, w tym informacji o dietach. Zaktualizuj cały rejs lub wczytaj poprzednio używaną wersję książki.';
   }
 }
 

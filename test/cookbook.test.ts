@@ -1,5 +1,5 @@
 import { Cookbook, findCandidates, MealType, newCookbookId, normalizeName } from '../src/model/cookbook';
-import { cookbookRepository } from '../src/data/cookbookRepository';
+import { cookbookRepository, libraryEntry } from '../src/data/cookbookRepository';
 
 describe('Cookbook', () => {
   const product = (name: string) => ({
@@ -111,15 +111,15 @@ describe('Cookbook', () => {
   describe('storage', () => {
     it('should distinguish missing, empty and populated books', () => {
       let raw: string | null = null;
-      const storage = { getItem: () => raw, setItem: (_: string, value: string) => { raw = value; } };
+      const storage = { removeItem: jest.fn(), getItem: () => raw, setItem: (_: string, value: string) => { raw = value; } };
       expect(cookbookRepository.load(storage)).toBeNull();
       for (const value of [book, Cookbook.empty('Nowa')]) {
-        cookbookRepository.save(value, storage);
-        const loaded = cookbookRepository.load(storage);
+        cookbookRepository.save([libraryEntry(value, 'migrated')], storage);
+        const loaded = cookbookRepository.load(storage)?.[0].book;
         expect(loaded?.toJSON()).toEqual(value.toJSON());
         expect(loaded?.cookbookHash).toBe(value.cookbookHash);
       }
-      raw = '{"version":0}';
+      raw = '[{"book":{"version":0}}]';
       expect(() => cookbookRepository.load(storage)).toThrow(/version/);
     });
   });
